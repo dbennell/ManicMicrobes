@@ -2183,3 +2183,64 @@ panel has to be re-cut.
 
 **Neither number is a result.** A half and an eighth are first cuts with reasons, not measurements.
 `mm_core::balance` decides them.
+
+---
+
+## 19. §1's books measure the engine, not the meal
+
+§1's table is the one most of this document reasons from, and its central observation — *"the
+books of every shipped organism have the same top line"*, a `gross` of 1,200 across all fourteen —
+is a property of the instrument rather than of the economy.
+
+**`books` computes `gross` from the mitochondrion's respiratory capacity.** It walks the loadout,
+finds the mitochondria, multiplies throughput by the substrate's latent yield, and stops. That is
+what the engine *could* burn if it were fed, and it carries no term at all for where the fuel came
+from. Every shipped genome builds a `param 50` mitochondrion, so every shipped genome reads the
+same number **whatever it eats**. The flatness is not evidence that nothing earns differently; it
+is the column being about the engine.
+
+The dish compounds it: one founder, alone, in a lit and otherwise empty world. A weapon there is
+pure cost by construction, because there is nothing to use it on. `docs/ZOO.md` §10.11 records
+what that cost — the 25-to-45-per-cent "deficit" the armed genomes carry in §1 is the price of an
+option the measurement gives them no way to exercise, and four mechanisms were built to close a
+gap that closes on its own the moment there is prey in front of them.
+
+### 19.1 What they actually acquire, which is almost nothing
+
+`economy_probe::what_every_loadout_earns_with_something_to_eat` measures acquisition instead of
+capacity: twelve founders of each against twenty-four ancestors, 30,000 ticks, reported per
+**cell-tick** so a lineage is not flattered by having grown. Only the focal lineage can digest, so
+the slide-wide ecology counters are its own.
+
+```text
+  genome       slide  focal  upkeep  eaten/ct  scaveng  drawn  swallowed
+  scavenger      798    228     309         0        0      0          0
+  sentinel       518    492     497         1        1      0          0
+  engulfer       919     15     621         0        0      0          0
+  hunter         871      0       0         0        0      0          0
+```
+
+**No shipped genome derives measurable income from eating.** The best of them, `sentinel.mm`,
+takes 492 of 518 cells on the slide while acquiring **one `Q10` per cell-tick against an upkeep of
+497** — two parts in a thousand of its own bill.
+
+### 19.2 So the sentinel is not a predator, it is a weapon that clears neighbours
+
+It wins, and it does not win by feeding. What a spike does that pays is *kill*, and a dead
+neighbour is one fewer claim on the light, the carbon and — on a slide where 190 divisions are
+refused per birth (`docs/ZOO.md` §10.3) — the room. The meal is incidental; the vacancy is the
+income. That is consistent with the wound counts, which are enormous where the armed lineage wins:
+1,059,194 on `the_open_water` and 547,737 on `archipelago_control`, against 126 swallowings on the
+soup.
+
+Which is worth stating plainly because it changes what "the food web has a second level" would
+mean. There is no trophic transfer here to speak of. There is competitive exclusion by violence,
+which looks like predation in the census — the guild columns count spikes, not meals — and is a
+different thing in the books.
+
+**A caveat on the harness.** The `ancestor` row of that table reads a focal cohort of zero, and it
+is not extinction: `Phylogeny::found` merges by fingerprint, so seeding the same genome as both
+prey and focal gives one root and `Cohort` cannot tell the two arms apart — its own documentation
+says so. Reading the ancestor against itself needs `found_distinct`, which is what the arena uses
+and this probe does not.
+

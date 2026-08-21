@@ -163,6 +163,14 @@ consists of.
 
 ## 5. The regime matrix
 
+> **Superseded by §10.15, and it is the window rather than the method.** Every number in this
+> section is a **10,000-tick** reading, and a predator's curve in this engine is flat and then
+> explosive — a dozen cells until t≈40,000 and a slide eaten to extinction by t=160,000 (§10.4).
+> Re-run at 60,000 ticks the same harness gives **auto 3, hunt 9, filt 10** of twenty-two worlds
+> against this section's autotroph sweep. So the conclusions below — and §5.1's, §5.2's and
+> §5.3's, and the order of work in §7 that follows from them — are about a transient. The method
+> is sound and the table is left exactly as it was; what it needed was longer.
+
 The controlled version of §3: the whole library, twice, with the same four archetypes seeded into
 each world by `World::place_community`, censused by lineage rather than by loadout.
 
@@ -361,7 +369,16 @@ is still 0, and turning it on was measured not to save it either: what leaks is 
 point stands that matter is not income. Charge recovery makes that gap wider rather than narrower.
 So §7's first item is now half-answered — **swallowing is a living; stabbing still is not.**
 
-### 6.3 Nothing swims
+### 6.3 Nothing swims — **withdrawn, and fixed in `ECONOMY.md` §14.7**
+
+*This section is left standing because its second half is still true and its first half is the
+reason M3's motility results were never trusted. But the headline is stale.* `ECONOMY.md` §14.7
+repaired it in two changes to `sensing::step_physics`: a cilium's reaction no longer accumulates,
+and a cell is not carried by its own wake. Measured after, displacement is exactly linear in
+thrust with **zero loss at every power**, and `drifter.mm` goes from −8.5 squares in 600 ticks to
++121.5. What survives below is the *consequence* — every motility figure in this project predates
+a body that could move forward, so none of them has been re-taken.
+
 
 `ECONOMY.md` §14.1: a cell below 192 `Q10` of thrust is driven *backwards* by its own wake. One
 cilium at param 20 produces thrust 80 and a net displacement of **−4.5** against +4.6 with the
@@ -527,6 +544,15 @@ worth waking up for.
 
 ## 7. The order of work, and why this order
 
+> **Superseded by §10.15.** This order follows from §5.2, and §5 is a 10,000-tick reading of a
+> curve that turns at t≈40,000 — so the premise it corrects *for* is itself an artefact. The
+> library at 60,000 ticks already has the differentiation this order of work was written to go and
+> build: the autotroph wins three worlds of twenty-two and the armed lineage nine. Items 1, 2 and
+> 3 below have all since been done or measured and none of them was the constraint (§10.11 for the
+> books, §10.12 for the price, §10.2 for light rivalry). Left standing because the reasoning is
+> worth reading and because knowing *why* a sound-looking order was aimed at the wrong thing is
+> the more useful half.
+
 **This order was wrong in the first draft and §5 corrected it.** The draft put light rivalry first,
 on the argument that it was the keystone and could invalidate everything below it. It went first, it
 did invalidate something, and what it invalidated was itself. The corrected order follows from §5.2:
@@ -574,6 +600,8 @@ fishtank teaches somebody what a carbon cycle is. It also makes the cycle testab
 
 ---
 
+---
+
 ## 8. The guardrail
 
 There is no fitness function in this codebase and there must never be one, so **no test here may
@@ -617,3 +645,422 @@ counting as one without anybody updating a field.
   units of mass for about one unit of upkeep. That is a hole in the cost model rather than a
   strategy, it was found while sizing `engulfer.mm` and deliberately not exploited, and it wants
   looking at on its own terms.
+
+---
+
+## 10. The slide is a sediment, and most of the library is a monoculture by authoring
+
+*Added after a day spent asking why the microscope is dull to watch. Six of the findings below
+correct something already written here; two of them correct measurements that were right about a
+number and wrong about what it meant.*
+
+### 10.1 Nineteen of twenty worlds shipped holding one species
+
+Fifteen scenarios named no `inhabitants` at all, so both front ends fell back to a lone
+`ancestor.mm` — `seed_into` in `mm-app`, `seed_inhabitants` in `mm-cli`. That included
+`predator_introduction.ron`, the world named for predation, and `the_vent.ron`, the world §5.3
+calls the existence proof. Of the five that did seed, four seeded sixteen copies of one genome.
+**`the_slow_gyre.ron` was the only world in the library with two species on it.**
+
+So "the slide is a monoculture" was, for most of the library, the authored content and not an
+ecological result. Seeded with five archetypes and censused by lineage, the same physics gives
+the autotroph **6 wins out of 20**, the filter feeder 13, the hunter 1, and only two worlds at or
+above 950 permille. `tests/regime_matrix.rs` is that harness — §5 quotes a table from one that
+was never committed.
+
+### 10.2 Turnover, not composition, is the axis watchability lives on
+
+§5 evaluated every dial on *which archetype wins*. That is a fair question and it is not the one
+a viewer asks. A slide can hold four archetypes in fixed proportions and be a photograph.
+`tests/turnover_probe.rs` measures the other axis — deaths per million cell-ticks after settling:
+
+```text
+                     default rules   rival light
+  soup                         65             0
+  the_vent                    312         1,188
+```
+
+**Rival light freezes a flat world and animates a gradient one.** On the soup it produces *zero
+deaths and three births in 25,000 ticks* — a literal photograph — while on the vent it drives
+35,904 deaths and 36,980 births in 30,000 ticks at a standing population of 1,100. Same dial,
+opposite effect, and §5.1's verdict on it is a fair reading of composition and silent on this.
+
+### 10.3 A settled slide is division-locked, and that is why nothing can invade
+
+190 divisions refused per birth; `pressure` at 3,856–5,188 `Q10` against a `split_pressure` of
+1,024 for prey and predators alike. `tests/invasion_probe.rs` reads the three gates per cell and
+the answer is `wedged` in **100% of samples across four worlds** — never `poor`, never `small`.
+
+This is one fact with two faces. Nothing succeeding anything is why the picture is dull; no
+vacancy for a newcomer is why a predator dropped into a mature slide "eats 125 cells and leaves 3
+descendants". They are not separate problems.
+
+### 10.4 §6.2b is wrong, and so was every measurement of the same shape
+
+**The engulfer does invade.** §6.2b records it stalling at eleven cells, and
+`tests/introduction_probe.rs` agrees — both stop at t≈28,000, which is inside the lag. Run to
+220,000 on the same slide:
+
+```text
+   t=30,000    3,697 prey     17 predators        20 meals
+   t=60,000    3,432 prey     93 predators       495 meals
+   t=110,000   1,441 prey    678 predators     1,773 meals
+   t=160,000       0 prey  1,447 predators     2,884 meals
+```
+
+Twelve engulfers eat 3,830 ancestors to extinction. The curve is flat then explosive — a long
+wait for one predator to be un-wedged at the right moment, after which halving compounds — so
+**any reading taken before t≈40,000 reports the lag and calls it the outcome.** That error is in
+this document, in `introduction_probe.rs`, and in three conclusions drawn during the
+investigation that produced this section.
+
+It is not a trophic collapse: the predator carries a chloroplast like everything else (§5.2), so
+with nothing left to eat it reverts to autotrophy and the slide re-jams at 115% area.
+
+### 10.5 Every uniform scarcity kills the heterotroph first
+
+Three independent instances, and it is now a rule about this engine rather than a coincidence:
+
+| lever | what it did to the predator |
+| --- | --- |
+| rival light (§5.1) | hunter to zero on six worlds |
+| a phosphorus ceiling | predator to one cell |
+| a mass-proportional upkeep | predation from 73 meals to **zero** |
+
+The mechanism is §5.2's, generalised: a uniform cost lands hardest on the costliest loadout, and
+the heterotroph's is always the costliest. **Differentiation cannot come from a dial everyone
+pays.** It has to come from *place* — a world where a strategy's constraint binds loosest — or
+from a scale economy only one strategy enjoys.
+
+### 10.6 Why the slide fills: it is bound by area, not by matter
+
+At carrying capacity the soup's cells hold **3.6% of its structural carbon**. The rest is
+dissolved and unreachable, because the slide runs out of room some thirty times before it runs out
+of building material. `docs/CHEMISTRY.md` §6 had the number already — the knee is at 4–10 units a
+square and every scenario ships at 400 — and the conclusion reached `NewWorld::default()` and
+stopped there, deliberately, to protect comparability.
+
+**But thinning the carbon is not the fix, and `the_scattering.ron` says why in its own header:**
+*"A recycled resource cannot cap a population"* — respiration hands carbon dioxide straight back —
+and structural carbon, the one input that does not come back, produces *a collapse rather than a
+cap*: 16,591 cells at t=6,000 and 373 at t=30,000, with carbon falling 552M to 25M while sugar
+rose to 11.1 billion. A population starving for bricks while sitting on four hundred times its
+remaining carbon in a form it cannot build with. Light is the only limit that is neither recycled
+nor consumed, which is what that scenario uses and why it holds 190 cells flat at 20k, 40k and
+60k.
+
+### 10.7 Cells shrink instead of thinning out, and it is a genome property
+
+`ancestor.mm`'s `#divide` gene tests energy against 100 and **nothing else** — no mass gate
+anywhere — so it splits the moment it can afford the copy and `SPLIT` halves it. In a rich world
+that is invisible because `growth_pressure` and `split_pressure` freeze cells mid-growth at mass
+~60: they are big because they are *stuck*, not because anything chose that size. Take the
+crowding away and the genome's actual behaviour appears. Measured by building the missing gate in
+(`tests/why_cells_shrink.rs`): a gate at 24 gives fewer, heavier, less-packed cells, and a gate at
+48 is extinction, because carbon per cell also sets how big a cell can afford to *become*.
+
+### 10.8 Size is a one-way trap, and shrinking is not the way out of it
+
+Growth is one-directional — `growth_rate` moves cytoplasm into the body and nothing moved it
+back; `dissolve_rate` leaks mass to the *water*, which is a loss, and `teardown_recovery` returns
+what an organelle was built from. **So division was the only way a cell ever got smaller, and
+division is refused to a cell that is wedged.**
+
+`MetabolicRates::catabolism_rate` was built to open that and does not, which is the more useful
+result. Unfloored it melts the slide — median mass 59 to 16 at `q10(1)/4` on a quiet soup, the
+same "more, smaller cells" failure thinning the carbon produces — because a wedged cell that may
+shrink without limit never stops: `pressure` counts its *neighbours*, and they are still there.
+Floored at the mass its membrane is built for, the engulfer never catabolises at all (wall 200,
+sitting at 183) and the predator gain falls from 543 cells to 122. **The 543 was the prey
+shrinking and opening space, not the predator escaping anything.**
+
+Nor would a size-relative gate rescue it: cells read four to six bottomed-out neighbours against a
+gate of one, and a predator's radius advantage over its prey is about 1.6. The trap is not
+escapable from inside. **A slide that is already jammed cannot be fixed for predators; the answer
+is a world that does not jam** — which is what §10.6's light limit, and `the_scattering.ron`,
+already provide.
+
+### 10.9 What is genuinely absent, corrected
+
+§9 asks whether removing an input generalises the way removing light does, and names two
+candidates. **One of them is not a scenario file.** All four pathways in
+`MetabolicChemistry::default` share oxidant 14 and waste 11 — the catalogue's own note calls that
+what makes them "alternatives rather than four disjoint worlds" — so a slide without oxygen is not
+a fermenter's world, it is a dead one. A world with no oxidant needs a pathway that uses a
+different one, which is a chemistry change and not an authoring one.
+
+The other is real and is now built. `scenarios/the_nitrogen_desert.ron` seeds dinitrogen in full
+measure and fixed nitrogen at a **bootstrap allowance**, because a diazosome costs
+`nitrogen_trace(1391)` — the largest nitrogen requirement in the catalogue — so the fixer costs
+more of the thing it fixes than a mitochondrion or a chloroplast does, and a slide with none of it
+simply deadlocks. Measured, that deadlock is real below 768 `Q10` a square: 130 cells, not one
+diazosome, and every unit of nitrogen still in the water. At 1,536 — within one per cent of what a
+param-24 diazosome costs — `genomes/fixer.mm` goes from 22% of the population to 45%.
+
+It closes the gap and does not yet win, and the reason is worth keeping: only 25 diazosomes exist
+among 1,292 fixer-lineage cells, so what the level currently selects for is *spending less
+nitrogen* rather than *fixing more*.
+
+
+### 10.10 §5.3's reading of the vent is wrong, and there is nowhere a chloroplast is dead weight
+
+§5.3 calls the vent the existence proof and explains it like this: *"light is genuinely not on
+offer, so the chloroplast everybody carries earns nothing and the lysosome is the only income in
+the world."* **The first half is false and the second half does not follow.**
+
+`genomes/ghoul.mm` is the test the library never had — `scavenger.mm` with the chloroplast build
+removed and nothing else changed, so a comparison between the two measures one absence. In a
+20,000-tick arena match under full light it is crushed 8 to 1,228, which is the control working.
+Then, 60,000 ticks, sixteen of each seeded into the worlds where the chloroplast is supposed to be
+worthless (`tests/dark_living.rs`):
+
+```text
+  world               cells    ghoul   scavenger
+  the_vent              834        0         834
+  the_black_smoker      843        0         843
+  the_scattering          1        0           1
+  soup                  894        7         887
+```
+
+**Zero, on both vent worlds.** Not level, not close — the chloroplast is worth as much there as it
+is on the soup. The reason is geometric and obvious once looked at: `the_vent.ron` is a
+`PointSource` with a half-life of eight squares, so it is not a dark world, it is a **small lit
+disc with a large dark margin**. Nothing lives in the margin. Everything that lives, lives in the
+light and photosynthesises.
+
+So the vent's autotroph-zero column is real and §5.3's account of *why* is not. What that world
+discriminates on is something other than the presence of light, and until somebody finds out what,
+"take the vent seriously as the template" (§7) is advice resting on a mechanism that has now
+failed its first direct test.
+
+The consequence for this document's central complaint is worse than it looks. §2.5 says a
+chloroplast is strictly dominant because light is free, which implies a world where light is *not*
+free would break the ratchet. **There is no such world in the library.** Sixteen scenarios now
+carry seeded communities and not one of them makes shedding the chloroplast pay, which means the
+anti-complexity ratchet has no exception anywhere and cannot be authored around. It is an economy
+problem after all, and §6.1's shape — "out of reach in one organelle, and no amount of tuning a
+single number could have found it" — is the shape to expect the answer in.
+
+### 10.11 An armed body is already affordable, and the books were read wrong
+
+The four sections above chase why a spiker cannot make a living, and they were chasing something
+that is not true. Seeded *into a community* rather than dropped into a settled one,
+`tests/armed_price.rs`, 30,000 ticks, sixteen ancestors against eight of each armed genome:
+
+```text
+  price          world                    cells     auto  sentinel   hunter
+  as shipped     soup                       692     429‰      570‰       0‰
+  as shipped     photosynthesis_or_die      547       0‰     1000‰       0‰
+  as shipped     the_vent                   936     991‰        8‰       0‰
+```
+
+**`sentinel.mm` wins the soup, takes `photosynthesis_or_die` outright, and loses the vent — at
+the price the catalogue already ships.** That is §8's standard being met today: the ranking
+differs by regime, and no dial was touched to do it.
+
+The mistake was in reading `docs/ECONOMY.md` §1's table as a verdict. Those books are measured on
+**one founder alone in a lit dish**, which is a world with nothing to hunt — so a predator's
+weapon is pure cost there by construction, and its 25-to-45-per-cent deficit is the cost of an
+option it has no way to exercise. Put prey in front of it and the option is worth more than it
+costs. Generalising a solo measurement to a population is the same class of error as reading a
+trajectory at one timepoint (§10.4), and it produced three wrong conclusions in a row: that
+steering needed a gain, that a wound needed to feed the wounder, and that an armed body needed to
+be made cheaper.
+
+### 10.12 The expensive weapon is right, and the hunter column is why
+
+The catalogue prices a spike so that *holding it out* dominates the bill — `hunter.mm` pays 640 a
+tick against a gross of 1,200 — and the temptation is to read that as the fault. It is the
+feature. Sweeping the price down, the same three worlds:
+
+```text
+  price                 soup                  photosynthesis_or_die       the_vent
+                     auto  sent  hunt         auto  sent  hunt         auto  sent  hunt
+  as shipped         429‰  570‰    0‰           0‰ 1000‰    0‰         991‰    8‰    0‰
+  hold /16           107‰  892‰    0‰           0‰ 1000‰    0‰         935‰   64‰    0‰
+  hold /64 carry /4  237‰  762‰    0‰           0‰ 1000‰    0‰         865‰  134‰    0‰
+```
+
+Two things, and the second is the interesting one.
+
+**Cheapening it breaks the guardrail.** The sentinel goes from 570 to 892 permille on the soup and
+climbs on the vent, which is the ranking flattening toward "the hunter wins everywhere" — §8 calls
+that a bug of the same kind as losing everywhere.
+
+**And `hunter.mm` is at zero in every world at every price, including a sixty-fourfold discount.**
+It carries the spike permanently extended, with no sensor to say when that is worth doing and no
+lysosome to eat what it kills. So the expensive use-charge is doing exactly what a use-charge
+should: it makes *discrimination* worth buying, and no discount rescues the cell that does not
+discriminate. `sentinel.mm` pays some 247 a tick for a touch sensor and a badge and thereby avoids
+the hunter's 640 — that trade is the whole design, it is priced correctly, and it wins.
+
+So the outstanding problem is not affordability and never was. **An armed lineage wins when it is
+seeded and dies when it is introduced**, and that difference is §10.3's division lock, not its
+books.
+
+### 10.13 The stalker is not over any ceiling — its senses have nothing to do
+
+`stalker.mm` is at zero on every world even when *seeded* alongside the ancestor, where
+`sentinel.mm` takes 663 and 992 permille. The tempting reading is `docs/ECONOMY.md` §12.1's
+organelle ceiling, since the stalker carries ten organelles and that table records ten as a
+population of zero. **That reading is wrong and worth writing down as wrong**, because the
+loadout count is a coincidence: §12.1 stacks *matched chloroplast-and-mitochondrion pairs*, and
+what kills them is peroxide — "three mitochondria make three times the exhaust". The stalker has
+**one** mitochondrion. It never meets that wall, and `tests/stalker_probe.rs` shows it alone on a
+lit slide reaching 644 cells and still climbing. It is not poisoned and it is not unbuildable.
+
+It is outcompeted, and §2.4 said why before it was built: *"motility is nearly free, and nearly
+useless, because on a uniformly lit slide there is nowhere better to be."* The stalker pays about
+120 `Q10` a tick more than the sentinel for a photosensor, two cilia and the longer nucleus that
+carries the code to drive them — and on a packed slide the prey are already touching it. There is
+nothing to see and nowhere to swim. The sentinel buys the one sense that pays at contact range,
+a touch sensor, and stops there.
+
+Which predicts the exception, and it holds — thinly. On `the_scattering.ron`, where an ancestor
+settles near 190 cells on 65,536 squares and food has to be *found*, the ordering reverses:
+
+```text
+  world                cells     auto  sentinel  stalker
+  soup                   559       0‰     1000‰       0‰
+  the_scattering          50     980‰        0‰      20‰
+```
+
+**The stalker is the only armed genome that persists where searching is the problem.** It is also
+twenty permille of fifty cells — one cell against none — so this is a direction and not a
+finding, and the population itself is that scenario's own warning coming true: *"this world sits
+close enough to the cliff that adding predators may push it over rather than establish an
+ecology."*
+
+So a stalker wants a world that is sparse enough for eyes to pay and rich enough to carry a
+predator, and the library has nothing in between the soup and the cliff. That is a scenario to
+author, not a genome to fix or a price to change.
+
+### 10.14 The far sight, built — and it is a capability nothing yet has a use for
+
+§10.13 ended by asking for a world sparse enough that eyes pay, and §6.3 records why the one
+genome with eyes cannot use them: *"`em_range` is six squares. Started twenty squares out, this
+genome reads a gradient of exactly zero and sits perfectly still."* `the_scattering.ron` settles
+near 190 cells on 65,536 squares — a mean spacing around nineteen — so the world where sight
+should matter puts every cell three times outside its own sight radius.
+
+Raising `em_range` cannot fix that. The near sense is a **scan**: `neighbours::glow_reading` walks
+every cell in a box of side `2·range+1`, so its cost grows with the square of the range and with
+how crowded the slide is. Six squares is a cost limit, and `SPEC` §17.9 says so — *"small enough
+that a slide where everything is watching does not stall"*. Six to twenty-four is sixteen times
+the scan on every cell with an eye, every tick.
+
+**So ISA 16 adds a second sight that is a lattice rather than a scan.** `mm_core::glow` divides
+the slide into eight-square blocks holding summed emission per band; a long reading walks the
+*blocks* in reach rather than the cells, so its cost stops depending on the crowd. It is filled by
+`CellArena::clear_emission`, which already walks every cell once a tick at the one moment their
+emission is the completed figure the sense phase has just read — **one add per cell per band and
+no new traversal.** Readings 9–14 on the photosensor, appended exactly as ISA 15 appended 3–8, in
+the same units and the same order so the four instructions that steer by one steer by the other.
+
+The trade offered is not "cheaper", it is *different*: near resolves a direction to the cell out
+to six squares, far resolves one to the block out to thirty-two. A light-sensitive patch against a
+compound eye.
+
+**And it changes nothing.** `genomes/stalker.mm` now sums both gradients per axis, and:
+
+```text
+  far sense    world              cells     auto  sentinel  stalker
+  off          soup                 574       0‰     1000‰       0‰
+  4 blocks     soup                 586       0‰     1000‰       0‰
+  off          the_scattering        49    1000‰        0‰       0‰
+  8 blocks     the_scattering        49    1000‰        0‰       0‰
+```
+
+Zero on and zero off, and `the_scattering` holds forty-nine cells of which none is armed. The
+stalker is not there to use its new eyes: at 232 lux an upkeep of 617 cannot be paid, so it dies
+before perception is the question. That is consistent with the steering sweep, which found that
+amplifying the near signal sixty-fourfold moved the outcome not at all — perception was never the
+binding constraint, and this is the **fourth** mechanism to establish that from a different angle
+after internal digestion, a steering gain and a feeding wound.
+
+**§6.3 warned about exactly this and the warning was earned.** Of the motility fix it says:
+*"Fixing it before fixing §2 would be fixing a capability nothing has a use for."* Sight is now in
+the same position as swimming: repaired, tested, and waiting on a world that can carry a predator
+*and* space it out. Neither exists in the library, and §10.13 is where that has to be built.
+
+Left **on** by default nonetheless, which is a different judgement from the five rates §10.8,
+§10.12 and their neighbours leave at zero. Those are prices that move every world; this is a
+reading a genome may choose to take, it costs no traversal, and no shipped genome's behaviour
+changes because none of them read a photosensor index above 8. A capability with no user is not
+the same thing as a dial with no effect.
+
+### 10.15 The library was already differentiated, and §5's matrix is a transient
+
+The same harness, the same five archetypes, the same seeding, run twice at different lengths:
+
+```text
+                       auto   scav   hunt   filt  engulf   monocultures
+  10,000 ticks            6      0      1     13       0    2 of 20
+  60,000 ticks            3      0      9     10       0    4 of 22
+```
+
+**The hunter goes from one world to nine and the autotroph falls from six to three.** The window
+is the only material variable — `regime_matrix` seeds its own community through
+`World::place_community`, so the scenario-seeding of §10.1 does not touch it; every engine rate
+added this round is defaulted off but `far_sight`; and the archetype standing for "hunt" is
+`sentinel.mm`, which carries no photosensor and so cannot be reading it.
+
+So **the ranking differs by world, and comfortably**: no archetype wins more than ten of
+twenty-two, and the four monocultures split two to the predator and two to the autotroph. §8's
+standard is met by the library as it stands. The differentiation this document was written to go
+looking for was already there.
+
+What was hiding it is the thing that has now produced five wrong readings in a row. §5's matrix —
+the table §7's whole order of work rests on — is **10,000 ticks**, and so are §5.1, §5.2 and
+§5.3. At that length a predator is still in its lag: §10.4 traced an engulfer sitting at a dozen
+cells until t≈40,000 and then taking a slide of 3,830 ancestors to extinction by t=160,000, and
+§10.14's sentinel is at 159 permille at t=20,000 and 1000 at t=80,000. Every "the autotroph wins
+everything" reading in this document was taken before the predators turned.
+
+`docs/ECONOMY.md` §1's books are the same error in the other axis: measured on **one founder alone
+in a lit dish**, a world with nothing to hunt, which is why they price a weapon as pure cost
+(§10.11). Between them, a solo measurement and a short one, they are why four separate mechanisms
+were built this round to fix a problem that was mostly an artefact of how it was being looked at.
+
+**The rule this leaves behind, and it is the useful output of the whole exercise:** in this engine
+an ecological reading is not a number, it is a *curve*, and predation's curve is flat and then
+explosive. Nothing about a predator can be concluded from a single sample before t≈60,000, and
+nothing about a loadout can be concluded from a cell that has nobody to eat.
+
+### 10.16 `seasons` crashes by 97% and recovers, and the second winter is nothing like the first
+
+The 60,000-tick matrix reports fourteen cells on `seasons.ron` and it looks like a world dying.
+It is not: `winter_day` is **224**, which is exactly the floor `the_scattering.ron` measured as
+survivable — 232 lux holds 190 cells and 176 holds two — and midnight is zero. Winter there is
+meant to be very nearly lethal, and t=60,000 of a 96,000-tick year is the bottom of one. Traced
+over two full years instead of sampled once:
+
+```text
+   tick  year%    pop  genomes   pred
+  40000    41%   1652      168      1
+  48000    50%     43       36      0     <- midwinter, year one
+  72000    75%    324       58      0
+  96000     0%   3130      237      0     <- midsummer
+ 144000    50%   2417      247      0     <- midwinter, year two
+ 192000     0%   3854      325      1
+```
+
+**A 97% crash and a full recovery, twice**, and that makes it the most dynamic world in the
+library — M8's third acceptance test asks `the_long_dusk` for a crash the timeline can report, and
+this does it on a cycle.
+
+Two readings worth more than the crash itself.
+
+**The second winter is not the first.** 2,417 cells at midwinter against 43, with 247 distinct
+genomes through the trough against 36. Something in the population is surviving a winter it did
+not survive the first time, which is adaptation across a seasonal cycle and is the only result in
+this document that is about a lineage *learning* rather than about a price.
+
+**And a season is a filter.** The armed lineage is at 793 cells at t=8,000, gone by t=48,000, and
+between zero and one for the next 170,000 ticks. The crash removes the costliest loadout and the
+world stays autotroph-only for ever after — §10.5's rule delivered by a winter instead of a dial,
+and a caution for anybody who reads "the hunter wins nine worlds" as settled: nine of those
+readings are 60,000 ticks long and this one shows what a longer one can do.
+
+*Recorded also because flagging this as a regression was a fifth instance of the error this
+section is about. A curve read at one point.*

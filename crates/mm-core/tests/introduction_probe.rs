@@ -1,4 +1,20 @@
-//! Why a predator dropped into an established population dies out.
+//! What a predator dropped into an established population does.
+//!
+//! # The title used to say "dies out", and that was a run that stopped too early
+//!
+//! This probe reports the engulfer stalling at about eleven cells, and `docs/ZOO.md` §6.2b
+//! quotes it for the same conclusion. **Both stop at t≈28,000, which is inside the lag.** Traced
+//! to 220,000 ticks on the same slide (`docs/ZOO.md` §10.4), twelve engulfers reach 93 cells by
+//! t=60,000, 678 by t=110,000, and eat 3,830 ancestors to **extinction** by t=160,000.
+//!
+//! The curve is flat and then explosive, because `tests/invasion_probe.rs` shows what holds it:
+//! `split_pressure`, in 100% of samples, never energy and never mass. The wait is for one
+//! predator to be un-wedged at the right moment; after the first division, halving compounds.
+//! So a reading taken before t≈40,000 measures the lag and calls it the outcome — which is the
+//! single most repeated error in this project's ecology measurements.
+//!
+//! The numbers below are left exactly as they were. They are correct about t=28,000 and wrong
+//! about what happens next, and that is worth being able to see.
 //!
 //! Ignored — a probe, run it on purpose.
 

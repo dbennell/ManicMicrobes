@@ -1074,3 +1074,103 @@ fn do_organelles_cost_too_much_to_be_worth_building() {
          shed."
     );
 }
+
+/// What a loadout actually *acquires* per cell-tick, with something to eat in front of it.
+///
+/// # Why the table above cannot answer this, and it is not only the empty dish
+///
+/// `books` computes `gross` from the mitochondrion's **respiratory capacity** — what the engine
+/// could burn if it were fed — and carries no term at all for where the fuel came from. Every
+/// shipped genome builds a `param 50` mitochondrion, so every shipped genome reads the same
+/// `gross`, whatever it eats. `docs/ECONOMY.md` §1 reads that flatness as a finding — "the books
+/// of every shipped organism have the same top line" — and it is really a property of the
+/// instrument: it is measuring the engine and not the meal.
+///
+/// Compounded by the dish, which is lit, empty and has one cell in it. A weapon there is pure
+/// cost by construction, because there is nothing to use it on. `docs/ZOO.md` §10.11 is what that
+/// cost: four mechanisms were built this round to rescue a predator whose 25-to-45-per-cent
+/// "deficit" was the price of an option the measurement gave it no way to exercise. Seeded into a
+/// community instead, `sentinel.mm` wins two worlds of three at the same prices.
+///
+/// So this measures acquisition rather than capacity, and does it with prey about: one founder of
+/// the genome under test against twenty-four ancestors, long enough for predation's lumpiness to
+/// average out, reported per **cell-tick** so a lineage that grew is not flattered by its size.
+///
+/// The ancestors carry no lysosome, so nothing but the focal lineage can scavenge and the
+/// slide-wide ecology counters are its own.
+#[test]
+#[ignore = "a probe; run it on purpose"]
+fn what_every_loadout_earns_with_something_to_eat() {
+    let ticks: u64 = std::env::var("MM_TICKS").ok().and_then(|s| s.parse().ok()).unwrap_or(30_000);
+    eprintln!("\none founder against twenty-four ancestors, {ticks} ticks, mutation off.");
+    eprintln!("`Q10` per cell-tick. `light` is the capacity the old table calls `gross`.\n");
+    eprintln!(
+        "{:>18} {:>7} {:>7} {:>7} {:>9} {:>8} {:>8} {:>9}",
+        "genome", "slide", "focal", "upkeep", "eaten/ct", "scaveng", "drawn", "swallowed"
+    );
+    for name in ["ancestor.mm", "scavenger.mm", "hunter.mm", "sentinel.mm", "engulfer.mm"] {
+        let mut world = World::new(dish()).expect("world");
+        let prey = assemble("ancestor.mm");
+        let focal = assemble(name);
+        // Twelve, not one. The first run of this seeded a single founder against twenty-four
+        // ancestors and every column came back zero with a median upkeep of 250 — the ancestor's
+        // — because the focal lineage was a rounding error on its own slide and the counters are
+        // slide-wide. A measurement needs the thing being measured to be a visible share of what
+        // it is measured from.
+        let cohorts = world.place_community(
+            &[("prey", &prey, 24), ("focal", &focal, 12)],
+            mm_core::Placement::Spread,
+        );
+
+        let (mut scavenged, mut drawn, mut swallowed) = (0i64, 0i64, 0i64);
+        let mut cell_ticks = 0i64;
+        for _ in 0..ticks {
+            world.run(1);
+            let r = world.report();
+            scavenged += r.ecology.scavenged;
+            drawn += r.ecology.drawn;
+            swallowed += r.ecology.swallowed;
+            cell_ticks += world.cells().len() as i64;
+        }
+        let census = world.census(&cohorts);
+        let focal_n = census.cohort("focal").map_or(0, |c| c.cells);
+        let n = world.cells().len();
+        if n == 0 {
+            eprintln!("{name:>18}  the slide is empty");
+            continue;
+        }
+        let per = |v: i64| if cell_ticks == 0 { 0 } else { v / cell_ticks };
+        let acquired = per(scavenged) + per(drawn) + per(swallowed);
+        // The *focal lineage's* median bill, not the slide's — the slide's is the ancestor's
+        // whenever the focal lineage is losing, which is exactly when the number is wanted.
+        let want = census.cohort("focal").map(|c| c.root);
+        let upkeep = {
+            let mut bills: Vec<i32> = world
+                .cells()
+                .iter()
+                .filter(|i| {
+                    want.is_some_and(|w| {
+                        mm_core::census::root_of(world.archive(), world.cells().species[*i]) == w
+                    })
+                })
+                .map(|i| books(&world, i).upkeep)
+                .collect();
+            bills.sort_unstable();
+            if bills.is_empty() { 0 } else { bills[(bills.len() - 1) / 2] }
+        };
+        eprintln!(
+            "{:>18} {:>7} {:>7} {:>7} {:>9} {:>8} {:>8} {:>9}",
+            name.trim_end_matches(".mm"),
+            n,
+            focal_n,
+            upkeep,
+            acquired,
+            per(scavenged),
+            per(drawn),
+            per(swallowed),
+        );
+    }
+    eprintln!("\n  `eaten/ct` is what the *slide* acquired by eating, per cell-tick — with only");
+    eprintln!("  the focal lineage able to digest, it is that lineage's income and the column");
+    eprintln!("  `docs/ECONOMY.md` §1 has never had.");
+}
