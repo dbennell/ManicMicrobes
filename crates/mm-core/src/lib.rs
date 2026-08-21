@@ -47,6 +47,7 @@ pub mod fixed;
 pub mod fluid;
 pub mod genome;
 pub mod genome_file;
+pub mod glow;
 pub mod host;
 pub mod intent;
 pub mod isa;

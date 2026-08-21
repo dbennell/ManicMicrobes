@@ -114,7 +114,7 @@
 //! 319 — and trading the top of a range for the bottom is not a fix.
 
 /// ISA version stamped into save files, scenarios and archived genomes (SPEC §16).
-pub const ISA_VERSION: u16 = 15;
+pub const ISA_VERSION: u16 = 16;
 
 /// Number of opcodes. The opcode of a byte is `byte % OPCODE_COUNT` (SPEC §4.2), so four
 /// distinct byte values map to each opcode and most point mutations are synonymous.

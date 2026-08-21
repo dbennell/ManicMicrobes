@@ -122,6 +122,13 @@ pub struct World {
     /// tick's separation pass. Scratch in the same sense: recomputed from positions every
     /// tick, so it is excluded from equality and from the hash.
     crowding: Vec<i32>,
+    /// The far-sight lattice: summed emission per block per band, rebuilt every tick.
+    ///
+    /// Scratch, exactly as `crowding` is — derived fresh from the cells, excluded from equality,
+    /// hashing and snapshots, so hard rule 7 gains no surface. See [`crate::glow::GlowField`],
+    /// and note that it is filled by the pass that clears `emission` rather than by one of its
+    /// own.
+    glow_field: crate::glow::GlowField,
     /// How stuck each cell is, `Q10`, one unit per neighbour bottomed out on its core. Derived
     /// every physics phase like `crowding`, and read by division a phase later — a cell that was
     /// wedged last tick is still wedged, and the alternative is running the collision pass twice.
@@ -377,6 +384,7 @@ impl World {
             capacities: Vec::new(),
             core_permille: Vec::new(),
             crowding: Vec::new(),
+            glow_field: crate::glow::GlowField::default(),
             pressure: Vec::new(),
             slip: Vec::new(),
             eaten: Vec::new(),
@@ -778,13 +786,30 @@ impl World {
                 seed,
                 self.biology.ecology.spike_damage,
                 self.biology.ecology.em_range,
+                // Last tick's lattice: filled at phase 2b below, read by the sense phase here on
+                // the tick after. That is the same lag `emission` itself has — a cell reads a
+                // *completed* figure — so near and far sight agree about when "now" was.
+                &self.glow_field,
+                self.biology.ecology.far_sight,
                 self.biology.metabolism.catalogue.metabolism,
                 &self.crowding,
             );
 
             // 2b. Last tick's spending has been read by everything that was going to read it,
             //     and this tick's has not started. See `CellArena::emission`.
-            self.cells.clear_emission();
+            // 2b (cont.). And the far-sight lattice, built from the same figures on the same
+            //     walk — see `glow::GlowField`. Resized rather than assumed, because the slide
+            //     and the stride can both change under it.
+            let far = self.biology.ecology.far_sight;
+            if far.blocks > 0 {
+                let (w, h) = (self.scenario.width, self.scenario.height);
+                if !self.glow_field.fits(w, h, far.stride) {
+                    self.glow_field = crate::glow::GlowField::new(w, h, far.stride);
+                }
+                self.cells.clear_emission_into(Some(&mut self.glow_field));
+            } else {
+                self.cells.clear_emission();
+            }
 
             // 3. Resolve. Intents applied in slot order, which is cell-id order, so a
             //    contested square is allocated the same way on every machine.

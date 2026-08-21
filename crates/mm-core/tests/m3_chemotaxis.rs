@@ -438,6 +438,7 @@ fn a_chemosensor_can_actually_read_the_gradient_it_is_standing_in() {
         cell_key: 0,
         touch: mm_core::sensing::TouchReading::default(),
         glow: Default::default(),
+        far: Default::default(),
         // No shell on this cell; the chemotaxis experiment is about a chemosensor.
         shell_cover: 0,
     };

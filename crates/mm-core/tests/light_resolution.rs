@@ -69,6 +69,7 @@ fn a_photosensor_can_tell_day_from_night() {
                     cell_key: 1,
                     touch: Default::default(),
                     glow: Default::default(),
+                    far: Default::default(),
                     shell_cover: 0,
                 },
             )
