@@ -63,6 +63,15 @@
     current: Still,
     fluid_interval: 1,
 
+    // `sleeper.mm` is the genome this world exists to test — the ancestor plus one gene that
+    // shuts the chloroplast when the cell runs out of carbon dioxide — so it is seeded beside
+    // the ancestor it has to beat rather than left in `genomes/` for somebody to remember.
+    inhabitants: [
+        (genome: "ancestor.mm", count: 16),
+        (genome: "sleeper.mm", count: 16),
+        (genome: "scavenger.mm", count: 8),
+    ],
+
     // The soup's chemistry exactly, including its 400 units of carbon: this slide varies light
     // and only light, so that a result here cannot be a matter result wearing a hat.
     seeding: [

@@ -72,6 +72,21 @@
 
     // Everything else in full measure. Scarcity here is how fast the light lets a cell work,
     // not anything running out — see the carbon row above for what running out looks like.
+    // Seeded lightly, and deliberately so. This world's own header warns that "the band is
+    // narrow ... this world sits close enough to the cliff that adding predators may push it
+    // over rather than establish an ecology", and that at 256 lux a mutant escaped the light
+    // limit and brought the mat back by another road. So this is a small hunting cohort against
+    // a large autotroph one, not a balanced community: enough that a search problem exists to be
+    // solved, few enough that the answer is the run's rather than the seeding's.
+    //
+    // `stalker.mm` because it is the only genome in `genomes/` with its senses wired to its
+    // thrusters, and this is the only world where that could be worth anything — everywhere else
+    // a hunter is already touching its prey (`docs/ZOO.md` §6.3).
+    inhabitants: [
+        (genome: "ancestor.mm", count: 48),
+        (genome: "stalker.mm", count: 6),
+    ],
+
     seeding: [
         Uniform(chemical: 11, per_square: 409600),
         // The carbonate system (`docs/CHEMISTRY.md` §11). Carbonate matched to the dissolved

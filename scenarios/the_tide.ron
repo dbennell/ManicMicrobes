@@ -66,6 +66,15 @@
     ),
     fluid_interval: 1,
 
+    // Filter feeders on a tidal channel, which is the pairing the holdfast was built for: a
+    // sessile cell only earns where the water moves past it, and here it moves both ways.
+    // The ancestors are the drifting control that does not hold on.
+    inhabitants: [
+        (genome: "ancestor.mm", count: 16),
+        (genome: "sponge.mm", count: 16),
+        (genome: "scavenger.mm", count: 8),
+    ],
+
     seeding: [
         Uniform(chemical: 11, per_square: 409600),
         // The carbonate system (`docs/CHEMISTRY.md` §11). Carbonate matched to the dissolved

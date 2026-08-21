@@ -45,6 +45,14 @@
             count: 16,
             place: Grid(x: 32, y: 32, width: 32, height: 32),
         ),
+        // Sealed in with them. A room with no way out is the one place a predator cannot be
+        // escaped by spreading away from it, so this is the world that asks what happens when
+        // prey have nowhere to go.
+        (
+            genome: "engulfer.mm",
+            count: 4,
+            place: Grid(x: 32, y: 32, width: 32, height: 32),
+        ),
     ],
 
     // The room: four walls, two squares thick, with no gap anywhere.

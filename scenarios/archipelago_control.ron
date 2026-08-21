@@ -16,6 +16,14 @@
     current: Still,
     fluid_interval: 1,
 
+    // Identical to `archipelago.ron`'s, and it has to be: the control differs in `barriers` and
+    // in nothing else, which now includes who lives here.
+    inhabitants: [
+        (genome: "ancestor.mm", count: 16),
+        (genome: "sponge.mm", count: 8),
+        (genome: "scavenger.mm", count: 8),
+    ],
+
     seeding: [
         Uniform(chemical: 11, per_square: 409600),
         // The carbonate system (`docs/CHEMISTRY.md` §11). Carbonate matched to the dissolved

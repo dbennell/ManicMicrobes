@@ -84,7 +84,13 @@
     ],
 
     inhabitants: [
-        (genome: "ancestor.mm", count: 16),
+        // The second world where the autotroph finishes at zero, and for the same reason as
+        // `the_vent.ron`: a chemosynthetic plume rather than a sun. Seeded with the guilds that
+        // actually hold it — measured at scavenger and filter feeder against an autotroph share
+        // of **0** — instead of with the one lineage that cannot live here.
+        (genome: "ancestor.mm", count: 12),
+        (genome: "scavenger.mm", count: 12),
+        (genome: "sponge.mm", count: 8),
     ],
 
     // The plume. A source at the mouth and four drains around the rim — a rectangle cannot be a

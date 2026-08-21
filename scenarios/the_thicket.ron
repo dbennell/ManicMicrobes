@@ -105,6 +105,15 @@
     // See 2 above. The one number in this file with a measured regime change behind it.
     fluid_interval: 8,
 
+    // The one world written for `rival_light`, seeded so that the ruleset has more than one
+    // strategy to discriminate between. Under those settings the filter feeder holds 525
+    // permille here and the hunter goes to zero, which is a result rather than a monoculture.
+    inhabitants: [
+        (genome: "ancestor.mm", count: 16),
+        (genome: "sponge.mm", count: 8),
+        (genome: "scavenger.mm", count: 8),
+    ],
+
     // Waste and oxidant as the soup has them — deliberately. Starving either was measured and
     // made the interior *more* attractive, not less.
     seeding: [

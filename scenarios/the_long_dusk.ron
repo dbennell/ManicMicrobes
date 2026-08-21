@@ -20,6 +20,15 @@
     current: Still,
     fluid_interval: 1,
 
+    // A community rather than a lineage, because M8's third acceptance test asks whether the
+    // crash here shifts the *trophic composition* — and a slide with one strategy on it has no
+    // composition to shift.
+    inhabitants: [
+        (genome: "ancestor.mm", count: 16),
+        (genome: "scavenger.mm", count: 8),
+        (genome: "sponge.mm", count: 8),
+    ],
+
     // Well stocked at the start, because the story is about the light going out rather than
     // about starting hungry. What is dissolved here is the only thing left once it has.
     seeding: [

@@ -1398,6 +1398,19 @@ fn seed_into(slide: &mut Slide, founders: u32) -> u32 {
             None => eprintln!("scenario asks for {}, which did not assemble", who.genome),
         }
     }
+    // Named a community and got none of it. Only `ancestor.mm` is compiled in — see `ANCESTOR`,
+    // and the argument there that a default depending on the filesystem is not a default — so an
+    // installed binary with no `genomes/` beside it resolves nothing, and until this existed the
+    // result was an empty dish rather than the fallback the empty-`inhabitants` case has always
+    // had. That is the one way a scenario naming *more* life than the default could end up with
+    // less, which is exactly backwards.
+    if resolved.is_empty() {
+        eprintln!("none of the scenario's inhabitants assembled; seeding the ancestor instead");
+        return match ancestor_genome() {
+            Some(bytes) => slide.world_mut().place_founders(&bytes, founders),
+            None => 0,
+        };
+    }
     let members: Vec<(&[u8], u32, mm_core::Placement)> = resolved
         .iter()
         .map(|(bytes, count, place)| (bytes.as_slice(), *count, *place))
@@ -1488,6 +1501,40 @@ fn slide_size() -> u32 {
 fn petri_of(size: u32) -> Scenario {
     Scenario {
         name: "petri".to_string(),
+        // **Three ways of making a living, not one.** The slide the microscope opens on was a
+        // lone ancestor, and `docs/ZOO.md` §10.1 is about what that costs: fifteen of the twenty
+        // shipped scenarios named no inhabitants either, so almost every world in the library
+        // was a monoculture by *authoring* rather than by ecology, and the first thing anybody
+        // ever saw was the one arrangement guaranteed to hold still. Measured on the soup, the
+        // same physics with a community seeded into it carries 168 distinct genomes against 63.
+        //
+        // `engulfer.mm` because it is the one predator measured to invade a settled slide rather
+        // than merely survive on one — twelve of them take a slide of 3,830 ancestors to
+        // extinction (§10.4) — and `scavenger.mm` because a slide with a predator on it makes
+        // carrion, and something should be living off it.
+        //
+        // Counts, not a balance: the ancestors are most of it because they are the thing being
+        // eaten, and a predator seeded at parity eats its way through the founders before either
+        // has a population. The genomes are resolved from `genomes/` and a build that cannot find
+        // them falls back to the compiled-in ancestor rather than to an empty dish — see
+        // `seed_into`, which is where that used to go wrong.
+        inhabitants: vec![
+            mm_core::Inhabitant {
+                genome: "ancestor.mm".to_string(),
+                count: 24,
+                place: mm_core::Placement::Spread,
+            },
+            mm_core::Inhabitant {
+                genome: "scavenger.mm".to_string(),
+                count: 8,
+                place: mm_core::Placement::Spread,
+            },
+            mm_core::Inhabitant {
+                genome: "engulfer.mm".to_string(),
+                count: 8,
+                place: mm_core::Placement::Spread,
+            },
+        ],
         ..library::NewWorld {
             size,
             ..Default::default()
