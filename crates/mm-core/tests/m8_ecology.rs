@@ -1133,7 +1133,7 @@ fn strategy_mix_after(name: &str, ticks: u64) -> Option<Census> {
 // way to put cells on a slide is how the numbers stopped being comparable in the first place.
 
 /// Every scenario the library ships, so a new one cannot be added without being checked.
-const LIBRARY: [&str; 18] = [
+const LIBRARY: [&str; 20] = [
     "soup.ron",
     "photosynthesis_or_die.ron",
     "predator_introduction.ron",
@@ -1157,6 +1157,20 @@ const LIBRARY: [&str; 18] = [
     // the point of it — a world where a sense finally pays is exactly the kind acceptance 4
     // should be watching for a collapse.
     "the_scattering.ron",
+    // The one candidate `docs/ZOO.md` §9 named for "removing an input" that turned out to be a
+    // scenario file rather than a chemistry change — a world with dinitrogen in full measure and
+    // fixed nitrogen at a bootstrap allowance, where the only route to more of it is the one
+    // organelle that cracks the inert pool. In the library because its scarcity is the point,
+    // and because the deadlock under it is real: below 768 `Q10` a square nothing can afford to
+    // raise the diazosome that would end the shortage. See `docs/ZOO.md` §10.9.
+    "the_nitrogen_desert.ron",
+    // Large, brightly lit and slowly stirred, with the crowd patchy rather than packed — the one
+    // world built for a predator that has to *reach* its prey rather than already be touching it.
+    // In the library because it is a working predator world at the shipped prices, and with the
+    // caveat its own header carries: the armed lineage reaches a thousand permille there, and a
+    // slide that collapses to one strategy is what acceptance 4 exists to catch whether the one
+    // strategy is a predator or an autotroph. See `docs/ZOO.md` §10.15.
+    "the_open_water.ron",
     // A long day over a lazy turn, and four rocks to hold on to. The combination no other slide
     // had: `the_short_night` has a day and still water, the vents have a turning current under a
     // flat sky, and a filter feeder needs both before its bet means anything.

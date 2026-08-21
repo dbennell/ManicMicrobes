@@ -1,0 +1,103 @@
+// The open water — bright, and with room in it.
+//
+// Every other world in the library is sparse *or* lit, and never both, which is why nothing that
+// hunts has ever had somewhere to hunt. `soup.ron` is full daylight and a solid mat: 100% of its
+// area covered, `pressure` at four times the division gate, and prey already touching whatever
+// might want to eat them, so a sense has nothing to find and a fin has nowhere to go.
+// `the_scattering.ron` is the opposite and buys its sparsity by *dimming* — 232 lux, which is the
+// one thing that also bankrupts a predator, since an armed loadout's upkeep of some 617 `Q10`
+// cannot be paid out of a dim cell's income. Its own header records the trap: the usable band is
+// 224 to 240 lux out of a decade of possible values, and 320 gives 18,872 cells, a mat again.
+//
+// So the light is not the dial, and neither — measured, and it took 120,000 ticks to find out —
+// is any scarcity. This world is large, brightly lit and slowly stirred, and what it gives a
+// predator is not thin water but **a patchy crowd on a big slide with the sun still on**. The
+// section below is the idea it was built on and the measurement that removed it, kept because the
+// reasoning looked sound and was not.
+//
+// # The phosphorus idea this was built on, and why it is not in the file
+//
+// The first draft spaced the slide out with **phosphorus** — nothing makes it, it does not move,
+// and `OrganelleSpec::build_trace` charges 58 of it to a nucleus and to nothing else, so it is a
+// ceiling on how many cells can *reproduce* that says nothing about how big any of them is. On a
+// twelve-thousand-tick reading that looked exactly right: sixty-four `Q10` a square took the soup
+// from 1,146 cells at 102% area to 491 at 45%, with `pressure` at the division gate instead of
+// four times over.
+//
+// **Run to 120,000 ticks it is wrong twice** (`tests/open_water.rs`):
+//
+//   P/square    at t=120,000                              winner
+//       4096    1,523 cells,  96% area    auto 0‰    scav 0‰    sent 1000‰
+//         64    3,333 cells,  75% area    auto 983‰  scav 12‰   sent 3‰
+//         32    2,792 cells,  77% area    auto 0‰    scav 996‰  sent 3‰
+//
+// * **The room does not last.** At 64 the slide climbs from 63% to 75% of its area while the
+//   phosphate in the water falls to a tenth and then holds — because a nucleus *borrows* it and a
+//   corpse gives it back. It is not consumed, it circulates, and the ceiling erodes exactly as
+//   the outcrops in `docs/ZOO.md` §10.9 did.
+// * **And it favours the wrong lineage.** Thinning it hands the world to the autotroph and then
+//   to the scavenger, taking the armed lineage from 1000 permille to 3. That is §10.5's rule for
+//   the fourth time: a uniform scarcity lands hardest on the costliest strategy, and the
+//   heterotroph is always the costliest.
+//
+// So the phosphorus is left at the library's ordinary level and the world keeps its room another
+// way — by being large, brightly lit and stirred, with the crowd patchy rather than packed. What
+// makes a predator live here is the *shape* of the world and not anything being scarce in it.
+//
+// # What is not settled
+//
+// At the level in this file the armed lineage reaches **1000 permille**, and a slide that
+// collapses to one strategy is what M8's fourth acceptance test exists to catch — it does not
+// become acceptable by being a predator rather than an autotroph. `docs/ZOO.md` §8 is explicit:
+// "A hunter that wins everywhere is a bug of the same kind as a hunter that loses everywhere."
+// The one arm that stayed mixed to forty thousand ticks was phosphorus at 16 — auto 748, scav
+// 137, sent 114 — and it has not been run out. **Treat this world as an experiment with an
+// outcome rather than a finished stage** until somebody has.
+//
+//   mm-cli run scenarios/the_open_water.ron --ticks 100000
+(
+    name: "the open water",
+    seed: 20260821,
+    width: 128,
+    height: 128,
+
+    // Full daylight, unchanged from the soup. The whole argument of this world is that sparsity
+    // and light are separable, and dimming it would give back the thing `the_scattering` had to
+    // trade away.
+    light: Uniform(intensity: 1024),
+    // A slow stir. With room on the slide a current means the crowd is patchy rather than evenly
+    // spaced, which is what gives a searching cell somewhere worth searching — `predator_
+    // introduction.ron` uses the same for the same reason.
+    current: Rotational(strength: 64),
+    fluid_interval: 1,
+
+    // A producer, something that eats what the dead leave, and something that makes them dead.
+    // `sentinel.mm` rather than `stalker.mm` because it is the armed genome that is measured to
+    // work — it keeps its spike sheathed until its badge check says the neighbour is not kin, so
+    // it pays for discrimination instead of for holding a weapon out, and it wins two of three
+    // worlds on the shipped prices (`docs/ZOO.md` §10.11).
+    inhabitants: [
+        (genome: "ancestor.mm", count: 20),
+        (genome: "scavenger.mm", count: 8),
+        (genome: "sentinel.mm", count: 8),
+    ],
+
+    seeding: [
+        Uniform(chemical: 11, per_square: 409600),
+        // The carbonate system, matched as everywhere else so pH starts at 7 and every move from
+        // there is something the cells did (`docs/CHEMISTRY.md` §11).
+        Uniform(chemical: 18, per_square: 409600),
+        Uniform(chemical: 17, per_square: 3461),
+        Uniform(chemical: 14, per_square: 409600),
+        Uniform(chemical: 4, per_square: 409600),
+        Uniform(chemical: 5, per_square: 61440),
+
+        // The library's ordinary level. See the header: thinning this was the idea the world was
+        // built on, and measuring it out to 120,000 ticks is what took it back out again.
+        Uniform(chemical: 6, per_square: 4096),
+
+        Uniform(chemical: 16, per_square: 245760),
+        Uniform(chemical: 7, per_square: 20480),
+    ],
+    barriers: [],
+)
