@@ -311,6 +311,80 @@ pub const FIELDS: &[Field] = &[
         note: "how much of a toxin a cell tolerates before it takes damage",
     },
     Field {
+        path: "ecology.far_sight.stride",
+        label: "far sight stride",
+        group: Group::Ecology,
+        unit: Unit::Count,
+        note: "squares to a block in the coarse glow lattice a photosensor reads at long range \
+               (ISA 16). The resolution of the far sense: a genome asking about N blocks sees \
+               `stride * N` squares for a cost that does not depend on the stride at all",
+    },
+    Field {
+        path: "ecology.far_sight.blocks",
+        label: "far sight blocks",
+        group: Group::Ecology,
+        unit: Unit::Count,
+        note: "how many blocks out a photosensor gathers on readings 9..14. The near sense is a \
+               scan whose cost grows with the square of its range, which is why it stops at six \
+               squares; this is a lattice, so its cost depends on the blocks asked about and not \
+               on how crowded the slide is. Zero switches the far sense off and leaves a \
+               photosensor with exactly the readings it had before ISA 16",
+    },
+    Field {
+        path: "ecology.spike_draw",
+        label: "spike draw",
+        group: Group::Ecology,
+        unit: Unit::Q10,
+        note: "fraction of a spike's damage that the attacker draws out of its victim's \
+               cytoplasm. The half of wounding that was never built — `bleed_rate` puts a \
+               victim's matter in the *water*, so no wound has ever fed the cell that made it. \
+               Off by default: measured, it rescues none of the three spikers, because they are \
+               25 to 45 per cent behind the ancestor on net income before they land a blow",
+    },
+    Field {
+        path: "metabolism.rates.catabolism_rate",
+        label: "catabolism rate",
+        group: Group::Metabolism,
+        unit: Unit::Q10,
+        note: "structural matter a wedged cell moves back out of its body into its cytoplasm — \
+               the inverse of growth, on the same pressure gate, and floored at the mass its \
+               membrane is built for. Growth was one-way: dissolving leaks mass to the water \
+               and organelle teardown returns only what an organelle was built from, so \
+               division was the only way a cell ever got smaller and division is refused to a \
+               cell that is wedged. Off by default — unfloored it melts a slide, and floored it \
+               does little for the predator it was built for. See docs/ZOO.md §10.8",
+    },
+    Field {
+        path: "metabolism.rates.mass_upkeep",
+        label: "mass upkeep",
+        group: Group::Metabolism,
+        unit: Unit::Q10,
+        note: "energy a tick to hold one whole unit of body mass. Upkeep otherwise depends only \
+               on the loadout, so mass is free to carry and size costs nothing. Off by default: \
+               a uniform cost lands hardest on the costliest loadout, which is always the \
+               heterotroph — measured, this took predation from 73 meals to zero",
+    },
+    Field {
+        path: "metabolism.rates.light_per_perimeter",
+        label: "light per perimeter",
+        group: Group::Metabolism,
+        unit: Unit::Q10,
+        note: "bounds photosynthesis by the cell's own boundary rather than by its \
+               chloroplast's param alone. Off by default and it binds at the wrong end: the \
+               perimeter goes as the square root of mass, so it charges small cells and leaves \
+               large ones untouched, and income was already capped by the mitochondrion anyway",
+    },
+    Field {
+        path: "metabolism.rates.reserve_per_mass",
+        label: "reserve per mass",
+        group: Group::Metabolism,
+        unit: Unit::Q10,
+        note: "extra energy a cell may bank per whole unit of its own mass before it starts \
+               leaking. The one store that binds for a predator and nobody else — measured, a \
+               predator sits at 101% of a flat reserve while its prey sit at 5%. Off by \
+               default: it lets a cell afford to grow itself into a wedge it cannot leave",
+    },
+    Field {
         path: "metabolism.rates.growth_pressure",
         label: "growth pressure",
         group: Group::Metabolism,
