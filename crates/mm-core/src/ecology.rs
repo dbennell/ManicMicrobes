@@ -57,6 +57,44 @@ pub const DETRITUS: usize = 12;
 pub struct EcologyConfig {
     /// Membrane damage a spike deals per tick per unit of extension, `Q10`.
     pub spike_damage: i32,
+
+    /// Fraction of the damage a spike deals that the attacker draws out of its victim's
+    /// cytoplasm, `Q10`. Zero is a wound that feeds nobody.
+    ///
+    /// # The thing `docs/ZOO.md` §1 says has never been done
+    ///
+    /// That table lists `leak_fraction` at zero against the description "a wound feeds the
+    /// wounder", and notes `docs/FEEDING.md` §8 ranks it first of everything. What actually
+    /// shipped is [`EcologyConfig::bleed_rate`], whose report field is "matter leaked into the
+    /// water by wounded cells — the size of the trail". **Into the water.** A trail is not a
+    /// transfer, and no wound in this engine has ever fed the cell that made it.
+    ///
+    /// Measured, that is the whole of why `genomes/stalker.mm` cannot make a living. Introduced
+    /// into a settled slide it deals **11,640 wounds** over 30,000 ticks — it is surrounded by
+    /// prey and stabbing constantly — recovers about 1,077 units by scavenging what it killed,
+    /// and goes extinct. That is roughly 0.3% of its upkeep. Giving its steering a gain of four,
+    /// sixteen or sixty-four changes the wounds by 14% and the outcome not at all
+    /// (`tests/stalker_gain.rs`), which settles the open question `docs/ECONOMY.md` §14.8 left:
+    /// the stalker's problem was never finding prey or steering toward it.
+    ///
+    /// It is `docs/FEEDING.md` §4's conclusion instead — **"ownership of the kill matters more
+    /// than the yield of the kill; the largest term in the loss is spatial: the food lands
+    /// somewhere else"**. A stab kills and the body drops to the floor, where it belongs to
+    /// whoever is standing on it, which on a packed slide is mostly the prey. Engulfment works
+    /// because it takes the body *inside*; this is the same fix for the other weapon.
+    ///
+    /// # What crosses, and why the cytoplasm
+    ///
+    /// The victim's **cytoplasm**, drawn in proportion to what it holds, and nothing else. That
+    /// is what a puncture reaches: already-dissolved food, which crosses as itself with no
+    /// conversion — the same compartment and the same argument as the engulf path's "you get what
+    /// it had". The body stays the body, so a spiker still cannot grow on a kill the way a
+    /// swallower can, and a stab remains the cheaper, thinner living of the two.
+    ///
+    /// Bounded by what the attacker can hold, so a full stalker stops drawing rather than minting
+    /// room, and conserving either way: interior to interior is a move between two compartments
+    /// `World::total_matter` already counts, which is why `JXFER` needs no ledger entry either.
+    pub spike_draw: i32,
     /// Energy a spike costs per tick per unit of extension, `Q10`. Violence is not free.
     pub spike_upkeep: i32,
     /// How much of a cell's structural mass becomes carrion rather than returning straight to
@@ -301,6 +339,19 @@ pub struct EcologyConfig {
     /// its own square to zero every tick would be limited by the flow and not by itself, and
     /// then its size would not matter.
     pub capture_rate: i32,
+    /// The far sense: how the coarse glow lattice is laid out and how far it reaches.
+    ///
+    /// [`EcologyConfig::em_range`] below is the *near* sense and its cost grows with the square
+    /// of its range, which is why it is six squares and not sixty. This is the other half — a
+    /// lattice rather than a scan, so its cost depends on the blocks a genome asks about and not
+    /// on how many cells happen to be standing in them. `crate::glow` has the argument and the
+    /// measurement; the short version is that six squares cannot hunt across a slide whose cells
+    /// are nineteen apart, and that raising `em_range` to cover it is sixteen times the scan on
+    /// every cell with an eye, every tick.
+    ///
+    /// `blocks: 0` switches it off and leaves a photosensor with exactly the readings it had
+    /// before, which is what every world written before ISA 16 gets.
+    pub far_sight: crate::glow::GlowConfig,
     /// How far a photosensor looks for other cells' glow, in squares.
     ///
     /// The scan is a square of side `2 * range + 1`, paid by the cell doing the looking, so
@@ -314,6 +365,37 @@ impl Default for EcologyConfig {
     fn default() -> EcologyConfig {
         EcologyConfig {
             spike_damage: Q10_ONE / 16,
+            // **Off, on the measurement**, and the measurement is worth more than the dial.
+            //
+            // It went in switched on, because a wound that feeds nobody is half a mechanism and
+            // `docs/FEEDING.md` §8 ranks the other half first of everything. It does not rescue a
+            // single spiker. `tests/wound_feeds.rs`, twelve of each dropped into a settled slide
+            // of 3,700 ancestors, 30,000 ticks:
+            //
+            // ```text
+            //   genome      draw        prey  spiker    wounds     drawn  scavenged
+            //   hunter       off        3727       0      9442         0          0
+            //   hunter      4096        3698       0      7929     16907          0
+            //   sentinel     off        3734       0     12983         0       3966
+            //   sentinel    4096        3714       0      8080      9110       2966
+            // ```
+            //
+            // Extinct in every arm. At four times parity the draw moves 16,907 units into the
+            // hunter — about 0.56 a tick, against an upkeep of 0.64 *per cell* — and buys nothing,
+            // because the spike lineage loses before it lands a blow. `docs/ECONOMY.md` §1 has
+            // the reason in one column: net income 1,098 for `hunter`, 1,258 for `stalker` and
+            // 1,503 for `sentinel` against the ancestor's **1,940**. They are 25 to 45 per cent
+            // behind on the books at tick zero, and a feeding route cannot close a gap that
+            // exists whether or not anything is hunted.
+            //
+            // That is `docs/ZOO.md` §10.5's rule from the other side, and the third mechanism to
+            // meet it: the costliest loadout loses, and no income has yet been made to care.
+            //
+            // Kept, at zero. It is the mechanism the documents keep asking for, it is conserving,
+            // and it fires only where a spike already connects — so a scenario about a
+            // blood-drinker can have it. It is not a default until something makes an armed body
+            // affordable, which is `docs/ZOO.md` §6.4's ceiling and not this file's business.
+            spike_draw: 0,
             // Comparable to a mitochondrion's upkeep, so carrying a spike is a real commitment
             // rather than something every cell does because it might as well.
             spike_upkeep: Q10_ONE / 64,
@@ -365,6 +447,7 @@ impl Default for EcologyConfig {
             crowding_reference_radius: (Q10_ONE * 7) / 8,
             capture_efficiency: (Q10_ONE * 3) / 4,
             capture_rate: Q10_ONE / 4,
+            far_sight: crate::glow::GlowConfig::default(),
             em_range: 6,
         }
     }
@@ -396,6 +479,12 @@ pub struct EcologyReport {
     pub dissolved: i64,
     /// Matter leaked into the water by wounded cells, `Q10`. The size of the trail.
     pub bled: i64,
+    /// Matter a spike drew out of its victim and into the attacker, `Q10`.
+    ///
+    /// Reported apart from `bled` because the two are opposites: bleeding puts a victim's
+    /// cytoplasm on the floor for anybody, and this puts it inside the cell that made the wound.
+    /// See [`EcologyConfig::spike_draw`].
+    pub drawn: i64,
     /// Matter crossing membranes passively in either direction, `Q10`.
     pub crossed: i64,
     /// Charge taken from swallowed cells rather than dissipated, `Q10`. The size of the second
@@ -796,6 +885,42 @@ pub fn step(
                     cells.damage[j] = cells.damage[j].saturating_add(damage);
                     report.damage_dealt += damage as i64;
                     report.wounded = report.wounded.saturating_add(1);
+
+                    // The wound feeds the wounder. See `EcologyConfig::spike_draw`: taken from
+                    // the victim's cytoplasm in proportion to what it is holding, so a stab on a
+                    // well-fed cell is worth more than one on an empty husk, and capped by the
+                    // attacker's own room. Interior to interior, so nothing is converted and the
+                    // ledger has nothing to hear about.
+                    if config.spike_draw > 0 {
+                        let want = q10_scale(damage, config.spike_draw);
+                        if want > 0 {
+                            let total: i64 = (0..crate::chem::CHEM_COUNT)
+                                .map(|c| i64::from(cells.interior(j)[c].max(0)))
+                                .sum();
+                            if total > 0 {
+                                let cap = crate::biology::interior_capacity_of(cells.slots(i));
+                                for c in 0..crate::chem::CHEM_COUNT {
+                                    let held = cells.interior(j)[c].max(0);
+                                    if held <= 0 {
+                                        continue;
+                                    }
+                                    // This chemical's share of the draw, by what the victim has.
+                                    let share =
+                                        ((i64::from(want) * i64::from(held)) / total) as i32;
+                                    let room =
+                                        cap.saturating_sub(cells.interior(i)[c]).max(0);
+                                    let moved = share.min(held).min(room).max(0);
+                                    if moved > 0 {
+                                        cells.interior_mut(j)[c] =
+                                            cells.interior(j)[c].saturating_sub(moved);
+                                        cells.interior_mut(i)[c] =
+                                            cells.interior(i)[c].saturating_add(moved);
+                                        report.drawn += i64::from(moved);
+                                    }
+                                }
+                            }
+                        }
+                    }
                     deeds.push(Deed {
                         actor: cells.id_at(i),
                         target: cells.id_at(j),

@@ -75,6 +75,11 @@ pub struct Capacities {
     /// upkeep block asks for it, so hoisting it would price a cell's turgor on chemistry it no
     /// longer holds.
     pub upkeep: i32,
+    /// What this cell may bank before it starts leaking — see [`MetabolicRates::reserve_per_mass`].
+    ///
+    /// Here for the same reason `upkeep` is: it depends on mass, and nothing between this pass and
+    /// the upkeep block changes a cell's mass. Growth and division both run later in the tick.
+    pub reserve: i32,
     /// How much of its own reactive byproduct this cell's lysosomes can decompose a tick, by
     /// pathway.
     ///
@@ -221,6 +226,44 @@ pub struct MetabolicRates {
     ///
     /// Zero switches it off, for a scenario that wants growth unconstrained.
     pub growth_pressure: i32,
+
+    /// Structural matter a **wedged** cell moves back out of its body into its cytoplasm per
+    /// tick, `Q10`. The inverse of [`MetabolicRates::growth_rate`], on the same pressure gate.
+    ///
+    /// # The trap this exists to open
+    ///
+    /// Growth was one-way. `growth_rate` moves cytoplasm into the body and nothing moved it
+    /// back: `ecology::dissolve_rate` leaks structural mass to the *water*, which is a loss and
+    /// not a recovery, and `teardown_recovery` returns what an organelle was built from and not
+    /// what the body is made of. So **division was the only way a cell ever got smaller** — and
+    /// division is refused to a cell that is wedged, by `BiologyConfig::split_pressure`.
+    ///
+    /// That makes size a one-way trap with no exit, and it is measured. `tests/why_they_sit_still.rs`
+    /// followed twelve engulfers introduced into a settled slide: mass 183, energy 5,685 against
+    /// a `division_energy` of 20, `poor` and `small` both zero, and **`wedged` in every sample
+    /// for forty thousand ticks**. Not one birth. They were not short of anything — they were too
+    /// big to divide, and too big to stop being too big.
+    ///
+    /// It lands hardest on predators, because size *is* the predatory strategy here:
+    /// `engulf_ratio` asks for twice the victim's mass and `junction::reach` grows with radius,
+    /// so an engulfer is built to get large and then has nowhere to go. It is also most of the
+    /// lag in every predator introduction ever measured on this project — the wait for one cell
+    /// to be un-wedged at the right moment, after which halving compounds and the population
+    /// turns explosive.
+    ///
+    /// # Why shrinking under pressure rather than under starvation
+    ///
+    /// Starvation-triggered catabolism is the more familiar mechanism and it does not fix this:
+    /// the trapped cells are *rich*. What they are is squeezed, and a squeezed cell giving up
+    /// volume is ordinary physics — turgor is lost before a wall is. Gating it on
+    /// `growth_pressure`, the same reading that stops a wedged cell enlarging, makes the pair
+    /// symmetric: above the gate a cell may not grow, and shrinks instead until it is under it.
+    ///
+    /// Conserving, and by the same argument growth is: the same chemical, moved from the body
+    /// back to the cytoplasm, both compartments counted by `World::total_matter`, so it needs no
+    /// ledger entry. Bounded by `biology::interior_capacity`, so a cell with a full cytoplasm
+    /// cannot shrink into nowhere.
+    pub catabolism_rate: i32,
     /// Damage a cell repairs per tick, `Q10`. A rate, not a fraction.
     ///
     /// Fixed capacity rather than a proportion, and the difference decides whether anything
@@ -276,6 +319,74 @@ pub struct MetabolicRates {
     /// the carrying capacity of every scenario at once, so it wants measuring rather than
     /// guessing at.
     pub metabolic_floor: i32,
+
+    /// Energy per tick to hold one whole unit of body mass, `Q10`.
+    ///
+    /// **Zero by default, and the default is the thing being questioned.** Upkeep in this engine
+    /// is a function of the loadout and nothing else — types, `param`s and control words — so a
+    /// cell of mass 400 and one of mass 20 carrying the same organelles pay the same bill. Mass
+    /// is free to hold. `docs/ZOO.md` §9 caught the same hole from the build side ("`build_matter`
+    /// is a flat mass gain with almost no upkeep attached ... a hole in the cost model rather
+    /// than a strategy") and left it unexplored.
+    ///
+    /// In a real cell maintenance scales with biomass — most of an organism's energy budget goes
+    /// on staying alive, and there is proportionally more to keep alive as it grows. Pairing this
+    /// with [`MetabolicRates::light_per_perimeter`] is what makes size cost something on one side
+    /// of the books while paying less on the other, which is the trade-off that stops everything
+    /// in the library carrying a chloroplast.
+    ///
+    /// Charged in the same block as the floor and turgor, so a cell that cannot meet it starves
+    /// smoothly rather than dying at a threshold.
+    pub mass_upkeep: i32,
+
+    /// Photosynthetic capacity per `Q10` of the cell's perimeter. Zero switches the bound off.
+    ///
+    /// Without it a chloroplast's output depends on its `param` and the light at the cell's
+    /// square and on nothing else, so a param-60 chloroplast fixes the same amount in a mass-20
+    /// cell as in a mass-206 one. That is why `docs/ECONOMY.md` §1's `gross` column is a flat
+    /// 2,400 across all fourteen shipped genomes: the flatness is not a pricing accident, it is
+    /// the absence of any size term in the income expression.
+    ///
+    /// # Why the perimeter and not the area
+    ///
+    /// In life the divergence is income with intercepted *surface* against maintenance with
+    /// *volume*, so income per unit mass falls as `1/r` and photoautotrophy stops paying above
+    /// some size — which is why nothing large, fast and motile lives on light. This substrate is
+    /// two-dimensional and `biology::radius` is `Q10_ONE/4 + sqrt(mass)*Q10_ONE/8`, so mass is
+    /// already proportional to *area*: bounding by area would be linear in mass and would impose
+    /// no penalty at all. The perimeter goes as `r`, so it goes as `sqrt(mass)`, which reproduces
+    /// the real exponent gap against a mass-proportional cost.
+    ///
+    /// It also has a mechanism rather than being a curve fit: light reaches the machinery through
+    /// the membrane, and in cyanobacteria the photosynthetic membranes really are peripheral.
+    ///
+    /// # Measured, and it does not do what the paragraphs above expect
+    ///
+    /// `tests/size_tradeoff.rs` swept it against [`MetabolicRates::mass_upkeep`] and the share of
+    /// every lineage carrying a chloroplast stayed at 976–1000 permille in all seven arms. Two
+    /// reasons, and the second is the one that matters:
+    ///
+    /// * **it binds at the wrong end.** At 512 a mass-60 cell's perimeter admits about 3,917
+    ///   `Q10` against a param-60 chloroplast's 3,840, so the bound never binds above mass ~58
+    ///   and only *small* cells are charged. Making income go as `sqrt(mass)` penalises the
+    ///   small, not the large — the penalty for size was always going to have to come from the
+    ///   cost side.
+    /// * **income was already flat.** Fixation is capped by the mitochondrion at 2,400 whatever
+    ///   the chloroplast does, so bounding it again changes nothing at the sizes that matter.
+    ///
+    /// And pairing it with a mass charge does not rescue it, because **heterotroph income does
+    /// not scale with size either**: a cell "swallows at most one thing a tick" however big it
+    /// is, and digestion is `param * throttle` with `param` a `u8` (`docs/ZOO.md` §6.1). So a
+    /// mass charge is a uniform cost, and a uniform cost lands hardest on the costliest strategy
+    /// — measured, `mass_upkeep` at 8 takes predation from 73 meals to zero. That is the same
+    /// result light rivalry produced for the hunter (`docs/ZOO.md` §5.2) and phosphorus scarcity
+    /// produced for the predator, which makes it a rule about this engine rather than three
+    /// coincidences.
+    ///
+    /// **Left in and left at zero**, because the instrument is worth having and the diagnosis it
+    /// produced is worth more than the dial: the missing term is a *scale economy for eating*,
+    /// not a scale penalty for being big.
+    pub light_per_perimeter: i32,
 
     /// How much light a cell loses to the neighbours pressing on it, `Q10`.
     ///
@@ -398,6 +509,50 @@ pub struct MetabolicRates {
     /// climbs into the tens of thousands, so all of that is.
     pub energy_reserve: i32,
 
+    /// Extra reserve a cell earns per whole unit of its own mass, `Q10`. Zero is a flat tank.
+    ///
+    /// **The one scale economy in this engine that lands on the intermittent feeder rather than
+    /// on everyone.** Every other lever tried — light rivalry, phosphorus scarcity, a mass charge
+    /// — is a uniform cost, and a uniform cost lands hardest on the costliest strategy, which is
+    /// always the heterotroph (`docs/ZOO.md` §5.2, and twice more since). This is the opposite
+    /// shape: it is worth nothing to a cell that earns a little every tick and everything to one
+    /// that earns a lot, rarely.
+    ///
+    /// Measured before it was written, which is why it exists. On `predator_introduction.ron`
+    /// with an engulfer introduced at t=20,000, the predator lineage sits at **1,012–1,014
+    /// permille of `energy_reserve` in every sample** — pinned at the leak threshold, destroying
+    /// its surplus every tick — while the prey sit at 48–51 permille. The tank is the predator's
+    /// binding store and nothing else's. `tests/storage_binds.rs` holds that reading.
+    ///
+    /// Its life analogue is not decorative. Reserves scale with mass while metabolic rate scales
+    /// with about mass^0.75, so starvation time rises with size: that is why large animals
+    /// survive famines that kill small ones, and why an ambush predator can be large and eat
+    /// rarely while a shrew must eat constantly.
+    ///
+    /// # Measured, and it stays at zero
+    ///
+    /// It appeared to work and it was a confound. On a settled slide it took the engulfer from
+    /// 678 cells to 1,337 by t=110,000 — but by way of a **forty-thousand-tick dormancy** at
+    /// exactly the founder count, which `tests/why_they_sit_still.rs` then showed was the
+    /// [`MetabolicRates::catabolism_rate`] trap: a richer cell can afford to grow flat out,
+    /// reaches its pressure-limited maximum sooner, and a cell too big to divide had no way back
+    /// down. The tank was not helping the predator eat, it was changing how fast it got stuck.
+    ///
+    /// With the trap open the ordering reverses. Same slide, t=60,000, four arms:
+    ///
+    /// ```text
+    ///   flat tank, no catabolism      93
+    ///   scaled tank, no catabolism    15
+    ///   flat tank, catabolism        543
+    ///   scaled tank, catabolism      266
+    /// ```
+    ///
+    /// So a mass-scaled reserve is **worse than a flat one** once a cell can shrink — it is
+    /// still buying growth the cell cannot spend. Left in and left at zero: the instrument
+    /// earned its keep by finding the trap, and the reading it produced is the argument against
+    /// switching it on.
+    pub reserve_per_mass: i32,
+
     /// Fraction of the excess over the reserve that leaks away each tick, `Q10`.
     ///
     /// Proton leak, futile cycling, and the uncoupling protein whose only job is to short the
@@ -436,6 +591,31 @@ impl Default for MetabolicRates {
             growth_rate: q10(1) / 8,
             // The same threshold division uses, because it is the same question.
             growth_pressure: q10(1),
+            // **Off, on the measurement, and the measurement is the interesting part.**
+            //
+            // It shipped on for one afternoon on the strength of a real number — an introduced
+            // engulfer going from 93 cells to 543 by t=60,000 — and the number did not mean what
+            // it looked like. Two things came out of floor-fitting it:
+            //
+            // * **Unfloored it melts the slide.** A wedged cell that may shrink without limit
+            //   never stops, because `pressure` is a statement about its neighbours and they are
+            //   still there. On a quiet soup with nothing hunting anything, `q10(1)/4` took the
+            //   median cell from mass 59 to 16 and `q10(1)` took it to 4. That is the same "more,
+            //   smaller cells" failure that thinning the structural carbon produces.
+            // * **Floored, it does almost nothing for a predator.** Held at the mass its membrane
+            //   is built for, the engulfer never catabolises at all — its wall is param 200 and it
+            //   sits at 183 — and the predator gain falls from 543 to 122. So the 543 was the
+            //   *prey* shrinking and opening space, not the predator escaping anything.
+            //
+            // Which means this is not the fix for the trap `tests/why_they_sit_still.rs` found.
+            // A cell wedged at mass 183 with a divide threshold of 140 is not too big to divide
+            // for want of being smaller — `pressure` counts neighbours, and shrinking does not
+            // remove them. The fix that would is `BiologyConfig::split_pressure` reading a cell's
+            // size, so that a body large relative to what surrounds it can displace it.
+            //
+            // Kept because a one-way growth mechanism is still wrong and a scenario about being
+            // crushed should be able to ask for this. Not a default, on the evidence.
+            catabolism_rate: 0,
             fixation_inhibition: q10(4),
             // Eight energy for one of nitrogen, against a mitochondrion recovering roughly one
             // per unit of substrate. Fixing is the dearest thing a cell can do.
@@ -476,6 +656,13 @@ impl Default for MetabolicRates {
             //
             // Halved, with the catalogue's upkeep column and the income that pays for both.
             metabolic_floor: Q10_ONE / 64,
+            // Both off, so every world and every acceptance result predating them is unchanged.
+            // `docs/ZOO.md` §2 is right that landing a mechanism defaulted to zero is how the
+            // library ended up a monoculture, and these two are exactly the shape it warns
+            // about — but a default has to be chosen on evidence, and the evidence is what
+            // `tests/size_tradeoff.rs` is for.
+            mass_upkeep: 0,
+            light_per_perimeter: 0,
             // Set from `transport_probe::how_dark_does_the_core_have_to_be`. See the field.
             light_occlusion: 0,
             rigidity_gain: 0,
@@ -488,6 +675,11 @@ impl Default for MetabolicRates {
             osmotic_upkeep: Q10_ONE / 64,
             // Measured: above everything the founding race banks, below where a pack converges.
             energy_reserve: q10(2000),
+            // Off, pending the measurement in `tests/sporadic_meals.rs`. The predator is
+            // energy-*saturated* on a settled slide rather than hungry, so a bigger tank can
+            // only matter where meals are actually sporadic, and that is the regime to prove it
+            // in before it becomes a default.
+            reserve_per_mass: 0,
             // A time constant of sixty-four ticks: fast enough to bind, slow enough that it is
             // a leak rather than a cliff.
             energy_leak: Q10_ONE / 64,
@@ -517,10 +709,31 @@ pub fn shaded(incident: i32, pressure: i32, rates: &MetabolicRates) -> i32 {
 /// reserve. Nothing here can starve anything, by construction rather than by calibration.
 #[must_use]
 pub fn leak_cost(rates: &MetabolicRates, energy: i32) -> i32 {
+    leak_cost_against(rates, energy, rates.energy_reserve)
+}
+
+/// What one cell's reserve actually is, given how much of it there is.
+///
+/// [`MetabolicRates::reserve_per_mass`] at zero returns the flat `energy_reserve`, which is what
+/// every world before it had.
+#[must_use]
+pub fn reserve_for(rates: &MetabolicRates, mass: i32) -> i32 {
+    if rates.reserve_per_mass <= 0 {
+        return rates.energy_reserve;
+    }
+    let held = (mass / Q10_ONE).max(0);
+    rates
+        .energy_reserve
+        .saturating_add(rates.reserve_per_mass.saturating_mul(held))
+}
+
+/// The leak, charged against a reserve the caller has already worked out.
+#[must_use]
+pub fn leak_cost_against(rates: &MetabolicRates, energy: i32, reserve: i32) -> i32 {
     if rates.energy_leak <= 0 {
         return 0;
     }
-    let excess = energy.saturating_sub(rates.energy_reserve.max(0));
+    let excess = energy.saturating_sub(reserve.max(0));
     if excess <= 0 {
         return 0;
     }
@@ -577,6 +790,12 @@ pub struct MetabolicReport {
     pub decayed: i64,
     /// Structural matter moved from cytoplasm into body, `Q10`.
     pub grown: i64,
+    /// Structural matter moved the other way, out of the body of a wedged cell, `Q10`.
+    ///
+    /// Reported beside `grown` rather than netted against it, because the two say different
+    /// things about a slide: growth is a population investing, catabolism is one that has run
+    /// out of room and is giving volume back. See [`MetabolicRates::catabolism_rate`].
+    pub catabolised: i64,
     /// Cells whose energy ran out this tick.
     pub starved: u32,
     /// Cells whose membrane failed under toxic damage this tick.
@@ -671,9 +890,39 @@ impl Metabolism {
                 return;
             }
             slot.photosynthesis = self.capacity_by_pathway(cells, i, OrganelleType::Chloroplast);
+            // What the cell's boundary can admit, shared across whatever pathways it runs.
+            // See `MetabolicRates::light_per_perimeter`: a bound rather than a rate, so a cell
+            // whose machinery is already smaller than its skin is unaffected and only the ones
+            // that have outgrown their own surface are charged for it.
+            if self.rates.light_per_perimeter > 0 {
+                let perimeter = crate::fixed::q10_scale(
+                    crate::biology::radius(cells, i),
+                    // 2*pi in Q10, near enough: 6.2832 * 1024 = 6434.
+                    6434,
+                );
+                let admitted = crate::fixed::q10_scale(perimeter, self.rates.light_per_perimeter);
+                let wanted: i32 = slot.photosynthesis.iter().copied().fold(0, i32::saturating_add);
+                if wanted > admitted && wanted > 0 {
+                    for p in &mut slot.photosynthesis {
+                        // Scaled rather than clamped, so a cell running two pathways keeps the
+                        // proportion between them and only the total is bounded.
+                        *p = ((*p as i64 * admitted as i64) / wanted as i64) as i32;
+                    }
+                }
+            }
             slot.chemosynthesis = self.capacity_by_pathway(cells, i, OrganelleType::Chemosynth);
             slot.respiration = self.capacity_by_pathway(cells, i, OrganelleType::Mitochondrion);
             slot.upkeep = self.catalogue.upkeep(cells.slots(i));
+            // The other half of the trade-off, and it belongs here rather than in the sequential
+            // loop for the same reason the loadout upkeep does: mass does not change between
+            // this pass and the upkeep block. Growth and division both run later in the tick.
+            if self.rates.mass_upkeep > 0 {
+                let held = (cells.mass[i] / Q10_ONE).max(0);
+                slot.upkeep = slot
+                    .upkeep
+                    .saturating_add(self.rates.mass_upkeep.saturating_mul(held));
+            }
+            slot.reserve = reserve_for(&self.rates, cells.mass[i]);
             slot.catalase = crate::ecology::digestive_capacity_by_pathway(cells, i);
             slot.sequestered = crate::biology::sequestered(cells.slots(i));
         });
@@ -1196,6 +1445,34 @@ impl Metabolism {
                     (*mass) = (*mass).saturating_add(grown);
                     report.grown += grown as i64;
                 }
+            } else if wedged && self.rates.catabolism_rate > 0 && *mass > target {
+                // The way out, and it stops at the wall. See `MetabolicRates::catabolism_rate`.
+                //
+                // **The floor is not optional and the first version did not have one.** A wedged
+                // cell that may shrink without limit does not stop when it is small enough to
+                // divide, because `pressure` is a statement about its *neighbours* and they are
+                // still there: it keeps going. Measured on a quiet soup with no predator on it,
+                // an unfloored rate of `q10(1)/4` took the median cell from mass 59 to **16**,
+                // and `q10(1)` took it to 4 — the slide converting itself into twice as many
+                // cells a quarter of the size, which is the same failure thinning the carbon
+                // produces and just as unwanted.
+                //
+                // `target` is the mass the membrane is built to hold, which is the cell's own
+                // statement of how big it means to be. Above it a cell is carrying body its wall
+                // was not built for and may give it back; at it, it stops. So a wedged giant
+                // still escapes — that is the whole point — and an ordinary cell sitting at its
+                // own design size is not touched at all.
+                let sc = m.structural % CHEM_COUNT;
+                let headroom = crate::biology::interior_capacity_of(slots)
+                    .saturating_sub((&*cyto)[sc])
+                    .max(0);
+                let spare = (*mass).saturating_sub(target).max(0);
+                let shed = self.rates.catabolism_rate.min(headroom).min(spare).max(0);
+                if shed > 0 {
+                    (*mass) = (*mass).saturating_sub(shed);
+                    (&mut *cyto)[sc] = (&*cyto)[sc].saturating_add(shed);
+                    report.catabolised += shed as i64;
+                }
             }
         }
 
@@ -1327,7 +1604,7 @@ impl Metabolism {
                     (*caps).sequestered,
                 ),
             ))
-            .saturating_add(leak_cost(&self.rates, *energy));
+            .saturating_add(leak_cost_against(&self.rates, *energy, (*caps).reserve));
         if upkeep > 0 {
             let paid = (*energy).min(upkeep);
             (*energy) = (*energy).saturating_sub(paid);
