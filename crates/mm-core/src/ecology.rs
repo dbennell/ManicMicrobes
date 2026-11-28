@@ -115,6 +115,30 @@ pub struct EcologyConfig {
     /// intend to be swallowed. That is the arms race the shell was put in the catalogue for; up
     /// to now it only blunted *damage*, which is the weaker of the two channels.
     pub engulf_ratio: i32,
+    /// How much a *pinned* victim lowers [`EcologyConfig::engulf_ratio`], `Q10` of ratio per unit
+    /// of the victim's crowding (one unit per neighbour pressed to its core).
+    ///
+    /// Twice the victim's bulk is a fair price for swallowing something that can get away. A cell
+    /// wedged in a crowd cannot: it is held in place by everything around it, and a mouth only
+    /// somewhat bigger than it can close over it. Without this, a grown slide — every cell much the
+    /// size of its neighbours, because they are all stuck at the same mass — is a slide on which
+    /// nothing can ever be engulfed, which is what `docs/ZOO.md` §10.3 measured. Zero reproduces
+    /// the engine before it existed.
+    pub engulf_crowd_relief: i32,
+    /// The least [`EcologyConfig::engulf_ratio`] can fall to however pinned the victim is, `Q10`.
+    /// Never below one: nothing swallows something bigger than itself.
+    pub engulf_ratio_floor: i32,
+    /// Whether the cell whose spike lands the killing blow takes the victim as a meal.
+    ///
+    /// Off, a spike kill feeds the water: the victim dies where it stood and its cytoplasm and
+    /// carrion go into the square for anything nearby, plants included. That is why the armed
+    /// lineages that won anything won by clearing room rather than by eating (`docs/ECONOMY.md`
+    /// §19 — the sentinel acquired one `Q10` per cell-tick against an upkeep of 497). On, the
+    /// blow that takes a victim's damage past its membrane's tolerance hands the killer what the
+    /// victim had, by the same four-compartment transfer engulfment uses: cytoplasm as itself,
+    /// flesh as carrion *inside* the killer for its lysosome, minerals as themselves, a share of
+    /// its charge. What will not fit spills where the victim died.
+    pub kill_feeds_killer: bool,
     /// Energy to swallow one `Q10` of another cell's mass.
     pub engulf_energy: i32,
     /// Fraction of a swallowed cell's **charge** the eater keeps, `Q10`. The rest dissipates.
@@ -404,6 +428,9 @@ impl Default for EcologyConfig {
             // than a thing any cell does to its neighbour, and low enough that the ordinary
             // spread of sizes on a grown slide puts some pairs within reach of it.
             engulf_ratio: Q10_ONE * 2,
+            engulf_crowd_relief: 0,
+            engulf_ratio_floor: Q10_ONE * 2,
+            kill_feeds_killer: false,
             engulf_energy: Q10_ONE / 32,
             // On, not zero. `docs/ZOO.md` §2 blames the slide being a monoculture on exactly the
             // habit of landing a mechanism defaulted off, and this one has a measured asymmetry
@@ -473,6 +500,8 @@ pub struct EcologyReport {
     pub filtered: i64,
     /// Cells swallowed whole this tick.
     pub engulfed: u32,
+    /// Victims a spike killed and the killer ate, under [`EcologyConfig::kill_feeds_killer`].
+    pub captured: u32,
     /// Structural mass taken by swallowing, `Q10`.
     pub swallowed: i64,
     /// Structural mass dissolved out of living cells into the water, `Q10`.
@@ -748,6 +777,169 @@ pub fn filter_strength(cells: &CellArena, i: usize) -> i32 {
     total
 }
 
+/// The damage a cell's membrane tolerates before it fails, `Q10` — the test the metabolism phase
+/// applies after repair, taken here at the moment of a blow.
+fn membrane_tolerance(cells: &CellArena, j: usize) -> i32 {
+    crate::fixed::q10(i32::from(cells.slots(j)[0].param)).max(crate::fixed::q10(1))
+}
+
+/// How many times a victim's bulk an eater must be to swallow it, `Q10`.
+///
+/// [`EcologyConfig::engulf_ratio`], lowered by [`EcologyConfig::engulf_crowd_relief`] for each
+/// unit of the victim's crowding — a cell held in place by its neighbours cannot get away from a
+/// mouth only somewhat bigger than it — down to [`EcologyConfig::engulf_ratio_floor`], and never to
+/// one or below: nothing swallows something its own size.
+#[must_use]
+pub fn engulf_ratio_against(config: &EcologyConfig, victim_crowding: Option<i32>) -> i32 {
+    let pinned = victim_crowding.unwrap_or(0).max(0);
+    let relief = q10_scale(config.engulf_crowd_relief.max(0), pinned);
+    let floor = config.engulf_ratio_floor.min(config.engulf_ratio).max(Q10_ONE + 1);
+    config.engulf_ratio.saturating_sub(relief).max(floor)
+}
+
+/// Everything a dead cell had, handed to the cell that ate it. Returns the body mass taken.
+///
+/// Shared by the two ways of eating a cell rather than its leavings — engulfing it whole, and
+/// (under [`EcologyConfig::kill_feeds_killer`]) killing it with a spike — because the victim is
+/// the same four compartments either way and a second copy of this arithmetic is a second place
+/// for the books to stop balancing. The victim is left a husk for `apply_deaths` with nothing in
+/// it but what the eater had no room for.
+#[allow(clippy::too_many_arguments)]
+fn consume(
+    cells: &mut CellArena,
+    substrate: &mut Substrate,
+    catalogue: &crate::organelle::OrganelleCatalogue,
+    config: &EcologyConfig,
+    ledger: &mut Ledger,
+    report: &mut EcologyReport,
+    i: usize,
+    j: usize,
+) -> i32 {
+    let chemistry = catalogue.metabolism;
+    // The fourth compartment. Taken from the victim before `apply_deaths` sees it, so
+    // what it goes on to dissipate is exactly the remainder and the books still
+    // balance — energy is accounted rather than conserved (I5), and this only makes
+    // the dissipation entry smaller.
+    let charge = cells.energy[j].max(0);
+    let kept = q10_scale(charge, config.engulf_charge_recovery.clamp(0, Q10_ONE));
+    if kept > 0 {
+        cells.energy[j] = cells.energy[j].saturating_sub(kept);
+        cells.energy[i] = cells.energy[i].saturating_add(kept);
+        report.charge_taken = report.charge_taken.saturating_add(kept as i64);
+    }
+
+    // **You get what it had.**
+    //
+    // This took only `mass` and left everything else, and the everything else is
+    // where the food was. The victim then went through `apply_deaths` with its mass
+    // already zeroed, which deposits its cytoplasm and its organelles' minerals into
+    // the *water* — so an eater got the bricks and the square got the groceries.
+    // `genomes/engulfer.mm` is the demonstration: it swallowed and starved.
+    //
+    // A cell is four compartments and each means something different to whatever
+    // eats it, so each is treated as what it is rather than folded into one number:
+    //
+    //   cytoplasm  already-digested food. Crosses as itself, no loss, no conversion.
+    //   body       raw flesh. Becomes carrion *inside* the eater; needs a lysosome.
+    //   minerals   what the organelles were made of. Cross as themselves.
+    //   energy     its charge. A share crosses; the rest dissipates. See
+    //              `EcologyConfig::engulf_charge_recovery` — it was all dissipated
+    //              until that existed, which destroyed about ten times the energy the
+    //              flesh went on to yield.
+    //
+    // `carrion_fraction` is deliberately **not** applied. That split describes how a
+    // corpse rots in water — half flesh, half plain carbon anything can absorb — and
+    // being eaten is not rotting. A swallowed body is flesh, whole.
+    //
+    // `engulf_efficiency` applies to the body alone. Taxing the cytoplasm would tax
+    // it twice: it is already dissolved, and its owner already paid to dissolve it.
+    let structural = chemistry.structural % crate::chem::CHEM_COUNT;
+    let (vx, vy) = (
+        crate::fixed::pos_to_square(cells.x[j]),
+        crate::fixed::pos_to_square(cells.y[j]),
+    );
+
+    // The organelles let go of their minerals into the victim's own cytoplasm — the
+    // same release `apply_deaths` performs — so that the transfer below carries them
+    // without needing a second rule. The slots are emptied as they are drained, or
+    // `apply_deaths` would release the same matter a second time and mint it.
+    for s in 0..crate::organelle::SLOT_COUNT {
+        let o = cells.slots(j)[s];
+        if !o.is_present() {
+            continue;
+        }
+        let spec = *catalogue.spec(o.kind);
+        if !spec.has_trace() {
+            continue;
+        }
+        for c in 0..crate::chem::CHEM_COUNT {
+            if c == structural {
+                continue;
+            }
+            let held = spec.trace_cost(c, o.param);
+            if held > 0 {
+                cells.interior_mut(j)[c] =
+                    cells.interior(j)[c].saturating_add(held);
+            }
+        }
+        cells.slots_mut(j)[s] = Organelle::empty();
+    }
+
+    // The body, as carrion, inside the eater.
+    let taken = cells.mass[j];
+    cells.mass[j] = 0;
+    let usable = q10_scale(taken, config.engulf_efficiency);
+    let lost = taken.saturating_sub(usable);
+    let room = crate::biology::interior_capacity(cells, i)
+        .saturating_sub(cells.interior(i)[CARRION])
+        .max(0);
+    let into_cell = usable.min(room);
+    if into_cell > 0 {
+        cells.interior_mut(i)[CARRION] =
+            cells.interior(i)[CARRION].saturating_add(into_cell);
+        ledger.convert(structural, CARRION, into_cell as i64);
+    }
+    // What would not fit, plus the share the swallowing wasted, lands on the square
+    // as carrion — which is where a kill too big to finish belongs, and is the one
+    // part of a swallowed meal anybody else can reach.
+    let spill = usable.saturating_sub(into_cell).saturating_add(lost);
+    if spill > 0 {
+        let placed = substrate.add_chem(CARRION, vx, vy, spill);
+        ledger.convert(structural, CARRION, placed as i64);
+        let stuck = spill.saturating_sub(placed);
+        if stuck > 0 {
+            // Nowhere to put it: it stays in the husk as plain carbon and
+            // `apply_deaths` will try again. Not converted, because it never became
+            // carrion.
+            cells.interior_mut(j)[structural] =
+                cells.interior(j)[structural].saturating_add(stuck);
+        }
+    }
+
+    // And the cytoplasm, as itself. Same chemical on both sides, so this is a move
+    // and not a reaction — nothing to report to the ledger. Whatever the eater has
+    // no room for stays in the husk and reaches the water through `apply_deaths`,
+    // which is what makes a stomach worth having: eat more than you can hold and you
+    // are feeding the neighbourhood.
+    for c in 0..crate::chem::CHEM_COUNT {
+        let held = cells.interior(j)[c];
+        if held <= 0 {
+            continue;
+        }
+        let room = crate::biology::interior_capacity(cells, i)
+            .saturating_sub(cells.interior(i)[c])
+            .max(0);
+        let moved = held.min(room);
+        if moved > 0 {
+            cells.interior_mut(j)[c] = held.saturating_sub(moved);
+            cells.interior_mut(i)[c] =
+                cells.interior(i)[c].saturating_add(moved);
+        }
+    }
+    taken
+}
+
+
 /// Spikes wound whatever their owner is touching, and lysosomes digest what they are standing
 /// in (SPEC §6.2).
 ///
@@ -928,6 +1120,28 @@ pub fn step(
                         y: cells.y[j],
                         kind: DeedKind::Struck { damage },
                     });
+
+                    // The killing blow, and who it belongs to. The membrane's own failure test is
+                    // in the metabolism phase, after repair; this is the same test taken at the
+                    // moment of the blow, so the cell whose spike carried the victim over the line
+                    // is the one that gets it — in slot order when two land in the same tick,
+                    // which is this loop's order and is deterministic. A victim already eaten has
+                    // no mass left and is not eaten twice.
+                    if config.kill_feeds_killer
+                        && cells.mass[j] > 0
+                        && cells.damage[j] > membrane_tolerance(cells, j)
+                    {
+                        consume(cells, substrate, catalogue, config, ledger, &mut report, i, j);
+                        report.captured = report.captured.saturating_add(1);
+                        eaten.push(cells.id_at(j));
+                        deeds.push(Deed {
+                            actor: cells.id_at(i),
+                            target: cells.id_at(j),
+                            x: cells.x[j],
+                            y: cells.y[j],
+                            kind: DeedKind::Swallowed,
+                        });
+                    }
                 }
             }
         }
@@ -985,7 +1199,7 @@ pub fn step(
                 if bulk <= 0 {
                     continue;
                 }
-                let needed = q10_scale(bulk, config.engulf_ratio);
+                let needed = q10_scale(bulk, engulf_ratio_against(config, crowding.get(j).copied()));
                 if mine < needed {
                     continue;
                 }
@@ -995,127 +1209,8 @@ pub fn step(
                 }
                 cells.energy[i] = cells.energy[i].saturating_sub(cost);
 
-                // The fourth compartment. Taken from the victim before `apply_deaths` sees it, so
-                // what it goes on to dissipate is exactly the remainder and the books still
-                // balance — energy is accounted rather than conserved (I5), and this only makes
-                // the dissipation entry smaller.
-                let charge = cells.energy[j].max(0);
-                let kept = q10_scale(charge, config.engulf_charge_recovery.clamp(0, Q10_ONE));
-                if kept > 0 {
-                    cells.energy[j] = cells.energy[j].saturating_sub(kept);
-                    cells.energy[i] = cells.energy[i].saturating_add(kept);
-                    report.charge_taken = report.charge_taken.saturating_add(kept as i64);
-                }
                 ledger.dissipate(cost as i64);
-
-                // **You get what it had.**
-                //
-                // This took only `mass` and left everything else, and the everything else is
-                // where the food was. The victim then went through `apply_deaths` with its mass
-                // already zeroed, which deposits its cytoplasm and its organelles' minerals into
-                // the *water* — so an eater got the bricks and the square got the groceries.
-                // `genomes/engulfer.mm` is the demonstration: it swallowed and starved.
-                //
-                // A cell is four compartments and each means something different to whatever
-                // eats it, so each is treated as what it is rather than folded into one number:
-                //
-                //   cytoplasm  already-digested food. Crosses as itself, no loss, no conversion.
-                //   body       raw flesh. Becomes carrion *inside* the eater; needs a lysosome.
-                //   minerals   what the organelles were made of. Cross as themselves.
-                //   energy     its charge. A share crosses; the rest dissipates. See
-                //              `EcologyConfig::engulf_charge_recovery` — it was all dissipated
-                //              until that existed, which destroyed about ten times the energy the
-                //              flesh went on to yield.
-                //
-                // `carrion_fraction` is deliberately **not** applied. That split describes how a
-                // corpse rots in water — half flesh, half plain carbon anything can absorb — and
-                // being eaten is not rotting. A swallowed body is flesh, whole.
-                //
-                // `engulf_efficiency` applies to the body alone. Taxing the cytoplasm would tax
-                // it twice: it is already dissolved, and its owner already paid to dissolve it.
-                let structural = chemistry.structural % crate::chem::CHEM_COUNT;
-                let (vx, vy) = (
-                    crate::fixed::pos_to_square(cells.x[j]),
-                    crate::fixed::pos_to_square(cells.y[j]),
-                );
-
-                // The organelles let go of their minerals into the victim's own cytoplasm — the
-                // same release `apply_deaths` performs — so that the transfer below carries them
-                // without needing a second rule. The slots are emptied as they are drained, or
-                // `apply_deaths` would release the same matter a second time and mint it.
-                for s in 0..crate::organelle::SLOT_COUNT {
-                    let o = cells.slots(j)[s];
-                    if !o.is_present() {
-                        continue;
-                    }
-                    let spec = *catalogue.spec(o.kind);
-                    if !spec.has_trace() {
-                        continue;
-                    }
-                    for c in 0..crate::chem::CHEM_COUNT {
-                        if c == structural {
-                            continue;
-                        }
-                        let held = spec.trace_cost(c, o.param);
-                        if held > 0 {
-                            cells.interior_mut(j)[c] =
-                                cells.interior(j)[c].saturating_add(held);
-                        }
-                    }
-                    cells.slots_mut(j)[s] = Organelle::empty();
-                }
-
-                // The body, as carrion, inside the eater.
-                let taken = cells.mass[j];
-                cells.mass[j] = 0;
-                let usable = q10_scale(taken, config.engulf_efficiency);
-                let lost = taken.saturating_sub(usable);
-                let room = crate::biology::interior_capacity(cells, i)
-                    .saturating_sub(cells.interior(i)[CARRION])
-                    .max(0);
-                let into_cell = usable.min(room);
-                if into_cell > 0 {
-                    cells.interior_mut(i)[CARRION] =
-                        cells.interior(i)[CARRION].saturating_add(into_cell);
-                    ledger.convert(structural, CARRION, into_cell as i64);
-                }
-                // What would not fit, plus the share the swallowing wasted, lands on the square
-                // as carrion — which is where a kill too big to finish belongs, and is the one
-                // part of a swallowed meal anybody else can reach.
-                let spill = usable.saturating_sub(into_cell).saturating_add(lost);
-                if spill > 0 {
-                    let placed = substrate.add_chem(CARRION, vx, vy, spill);
-                    ledger.convert(structural, CARRION, placed as i64);
-                    let stuck = spill.saturating_sub(placed);
-                    if stuck > 0 {
-                        // Nowhere to put it: it stays in the husk as plain carbon and
-                        // `apply_deaths` will try again. Not converted, because it never became
-                        // carrion.
-                        cells.interior_mut(j)[structural] =
-                            cells.interior(j)[structural].saturating_add(stuck);
-                    }
-                }
-
-                // And the cytoplasm, as itself. Same chemical on both sides, so this is a move
-                // and not a reaction — nothing to report to the ledger. Whatever the eater has
-                // no room for stays in the husk and reaches the water through `apply_deaths`,
-                // which is what makes a stomach worth having: eat more than you can hold and you
-                // are feeding the neighbourhood.
-                for c in 0..crate::chem::CHEM_COUNT {
-                    let held = cells.interior(j)[c];
-                    if held <= 0 {
-                        continue;
-                    }
-                    let room = crate::biology::interior_capacity(cells, i)
-                        .saturating_sub(cells.interior(i)[c])
-                        .max(0);
-                    let moved = held.min(room);
-                    if moved > 0 {
-                        cells.interior_mut(j)[c] = held.saturating_sub(moved);
-                        cells.interior_mut(i)[c] =
-                            cells.interior(i)[c].saturating_add(moved);
-                    }
-                }
+                let taken = consume(cells, substrate, catalogue, config, ledger, &mut report, i, j);
                 report.engulfed = report.engulfed.saturating_add(1);
                 report.swallowed = report.swallowed.saturating_add(taken as i64);
                 eaten.push(cells.id_at(j));

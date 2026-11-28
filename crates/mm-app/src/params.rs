@@ -651,6 +651,32 @@ pub const FIELDS: &[Field] = &[
                shell counts towards its bulk, so lowering this makes armour matter more, not less",
     },
     Field {
+        path: "ecology.engulf_crowd_relief",
+        label: "pinned prey",
+        group: Group::Ecology,
+        unit: Unit::Q10,
+        note: "how much easier a victim is to swallow for each neighbour pressing on it. A cell \
+               wedged in a crowd cannot get away, so a mouth only somewhat bigger than it can \
+               close over it. At zero a packed slide — everyone the same size — can never be eaten",
+    },
+    Field {
+        path: "ecology.engulf_ratio_floor",
+        label: "smallest mouthful",
+        group: Group::Ecology,
+        unit: Unit::Q10,
+        note: "the least the mouthful can fall to however pinned the victim is. Never one or below: \
+               nothing swallows something its own size",
+    },
+    Field {
+        path: "ecology.kill_feeds_killer",
+        label: "a kill is a meal",
+        group: Group::Ecology,
+        unit: Unit::Flag,
+        note: "whether the cell whose spike lands the killing blow gets what its victim had. Off, \
+               a spike kill feeds the water and anything near it, plants included, and a weapon is \
+               worth only the room it clears",
+    },
+    Field {
         path: "ecology.engulf_energy",
         label: "swallowing cost",
         group: Group::Ecology,

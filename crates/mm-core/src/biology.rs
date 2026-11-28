@@ -1118,6 +1118,9 @@ impl crate::state_hash::StateHash for BiologyConfig {
         h.i32(e.spike_upkeep);
         h.i32(e.carrion_fraction);
         h.i32(e.engulf_ratio);
+        h.i32(e.engulf_crowd_relief);
+        h.i32(e.engulf_ratio_floor);
+        h.u8(u8::from(e.kill_feeds_killer));
         h.i32(e.engulf_energy);
         h.i32(e.engulf_charge_recovery);
         h.i32(e.engulf_efficiency);
