@@ -312,20 +312,24 @@ fn acceptance_a_hunter_holds_its_own() {
 
 /// A settled slide keeps turning over: things die, and the room and the bodies are used.
 ///
-/// The bar is three times what `docs/ZOO.md` §10.2 measured on the soup under the economy that
-/// produced a photograph (65 deaths per million cell-ticks), and it is asked of the median world
-/// rather than the best one.
+/// Asked of the *worst* worlds rather than the median. A slide that has jammed solid is a
+/// photograph — `docs/ZOO.md` §10.2 found one on the soup and rival light making another with no
+/// deaths at all — and a median hides one or two of those behind busy neighbours. The first version
+/// of this goal asked for a median of 195 deaths per million cell-ticks, and economy 1 passed it
+/// while the thicket sat at zero; it was measuring the wrong end. A photograph here is a world
+/// with cells on it and fewer than 30 deaths per million cell-ticks once settled — one death per
+/// thirty-odd thousand cell-ticks, a slide where almost nothing happens for as long as anyone
+/// watches — and at most one world in eight may be one.
 #[test]
 #[ignore = "goal: nightly, the latest economy, 8 worlds x 10 seeds x 60,000 ticks"]
 fn acceptance_the_slide_turns_over() {
     goal("the slide turns over", |bouts| {
-        let mut rates: Vec<u64> = bouts
+        let rates: Vec<(&str, u64)> = bouts
             .iter()
-            .filter(|b| b.cell_ticks > 0)
-            .map(|b| b.deaths * 1_000_000 / b.cell_ticks)
+            .filter(|b| b.cell_ticks > 0 && b.total > 0)
+            .map(|b| (b.world, b.deaths * 1_000_000 / b.cell_ticks))
             .collect();
-        rates.sort_unstable();
-        let median = rates.get(rates.len() / 2).copied().unwrap_or(0);
-        (median >= 195, format!("median {median} deaths per million cell-ticks, all {rates:?}"))
+        let photographs: Vec<&(&str, u64)> = rates.iter().filter(|(_, r)| *r < 30).collect();
+        (photographs.len() <= 1, format!("photographs {photographs:?}"))
     });
 }

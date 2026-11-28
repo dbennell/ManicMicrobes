@@ -99,6 +99,8 @@ struct Row {
     /// merely inherited the slide.
     engulfed: u64,
     wounded: u64,
+    /// Deaths per million cell-ticks over the second half.
+    turnover: u64,
 }
 
 #[test]
@@ -145,13 +147,22 @@ fn the_regime_matrix() {
             let cohorts: Vec<Cohort> = world.place_community(&members, Placement::Spread);
 
             let (mut engulfed, mut wounded) = (0u64, 0u64);
-            for _ in 0..ticks {
+            // Turnover over the second half, once the slide has settled: deaths per million
+            // cell-ticks. A settled slide that never turns over is a photograph (ZOO.md §10.2).
+            let (mut deaths, mut cell_ticks) = (0u64, 0u64);
+            for t in 0..ticks {
                 world.run(1);
                 // Accumulated per tick: `World::report` is the last tick's counters, and
                 // diffing it across a window measures one tick of it.
-                engulfed += u64::from(world.report().ecology.engulfed);
-                wounded += u64::from(world.report().ecology.wounded);
+                let r = world.report();
+                engulfed += u64::from(r.ecology.engulfed) + u64::from(r.ecology.captured);
+                wounded += u64::from(r.ecology.wounded);
+                if t >= ticks / 2 {
+                    deaths += u64::from(r.biology.deaths);
+                    cell_ticks += u64::from(r.population);
+                }
             }
+            let turnover = if cell_ticks == 0 { 0 } else { deaths * 1_000_000 / cell_ticks };
 
             let census = world.census(&cohorts);
             let shares = kinds
@@ -171,6 +182,7 @@ fn the_regime_matrix() {
                 shares,
                 engulfed,
                 wounded,
+                turnover,
             });
         }
     }
@@ -183,13 +195,13 @@ fn the_regime_matrix() {
     for n in &names {
         eprint!(" {n:>7}");
     }
-    eprintln!("  {:>9} {:>8}", "swallowed", "wounded");
+    eprintln!("  {:>9} {:>8} {:>8}", "eaten", "wounded", "turnover");
     for r in &rows {
         eprint!("{:<24} {:<12} {:>7}", r.scenario, r.arm, r.total);
         for s in &r.shares {
             eprint!(" {s:>6}‰");
         }
-        eprintln!("  {:>9} {:>8}", r.engulfed, r.wounded);
+        eprintln!("  {:>9} {:>8} {:>8}", r.engulfed, r.wounded, r.turnover);
     }
 
     for arm in &arms {
