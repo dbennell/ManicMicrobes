@@ -95,6 +95,22 @@ slow = [
 
 full = ["test", "--release", "--workspace"]
 
+# The goals: every `acceptance_*` that asks whether evolution does what the project was built for,
+# against the latest economy. `tests/goals.rs` holds the ecology's — variety, a ranking that
+# differs by world, something living by eating, a hunter holding its own, turnover — and the
+# milestone files hold the rest. Long: the nightly workflow shortens the milestone runs through
+# their `MM_M*_TICKS` knobs. `acceptance_determinism_with_life` is a foundation at length, not a
+# goal, and is left to `cargo full --ignored`.
+goals = [
+    "test", "--release", "-p", "mm-core",
+    "--test", "goals",
+    "--test", "m2_life",
+    "--test", "m3_chemotaxis",
+    "--test", "m7_junctions",
+    "--test", "m8_ecology",
+    "--", "--ignored", "acceptance_", "--skip", "acceptance_determinism_with_life", "--nocapture",
+]
+
 # The balance report and the regime matrix: what the latest economy does to the shipped worlds and
 # genomes, printed, never asserted. `REPORT  BROKEN` lines are claims the numbers no longer hold —
 # information for whoever is publishing the next economy, not a failure.

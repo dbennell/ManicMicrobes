@@ -101,7 +101,7 @@ fn patchy(seed: u64) -> Scenario {
         },
         current: CurrentField::Still,
         seeding,
-        ..Scenario::reference()
+        ..common::scenario()
     }
 }
 
@@ -168,8 +168,8 @@ fn scattered_baseline() -> f64 {
 fn run_line(bytes: &[u8], scenario: Scenario, ticks: u64) -> Option<(f64, usize)> {
     let mut world = World::new(scenario).expect("world");
     world.set_biology(BiologyConfig {
-        mutation: MutationRates::reference(),
-        ..BiologyConfig::reference()
+        mutation: common::mutation(),
+        ..common::biology()
     });
 
     for k in 0..16u32 {
@@ -307,7 +307,7 @@ fn cilia_actually_move_a_population_around() {
     let mut world = World::new(patchy(5)).unwrap();
     world.set_biology(BiologyConfig {
         mutation: MutationRates::none(),
-        ..BiologyConfig::reference()
+        ..common::biology()
     });
     let genome = world.genomes().intern(sighted).unwrap();
     let id = world.spawn_cell(CellSeed {
@@ -481,8 +481,8 @@ fn the_patches_still_exist_once_a_population_has_been_eating_them() {
     let bytes = assemble("drifter.mm");
     let mut world = World::new(patchy(1)).unwrap();
     world.set_biology(BiologyConfig {
-        mutation: MutationRates::reference(),
-        ..BiologyConfig::reference()
+        mutation: common::mutation(),
+        ..common::biology()
     });
     for k in 0..16u32 {
         let genome = world.genomes().intern(bytes.clone()).expect("genome");
@@ -634,13 +634,16 @@ fn the_patches_still_exist_once_a_population_has_been_eating_them() {
 #[test]
 #[ignore = "2,000,000 ticks x 10 seeds x 2 lines; run with --release --ignored"]
 fn acceptance_chemotaxis_evolves() {
-    let seeds = [1u64, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-    let ticks = common::env_usize("MM_M3_TICKS", 2_000_000) as u64;
-    let wins = chemotaxis_run(ticks, &seeds);
-    assert!(
-        wins >= 6,
-        "the sighted line ended up closer to its food in only {wins} of 10 seeds"
-    );
+    // A goal: asked of the economy that ships, not the reference.
+    common::with_latest(|| {
+        let seeds = [1u64, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+        let ticks = common::env_usize("MM_M3_TICKS", 2_000_000) as u64;
+        let wins = chemotaxis_run(ticks, &seeds);
+        assert!(
+            wins >= 6,
+            "the sighted line ended up closer to its food in only {wins} of 10 seeds"
+        );
+    })
 }
 
 /// M3 acceptance 2: arena determinism.
@@ -662,7 +665,7 @@ fn arena_determinism() {
         let mut world = World::new(patchy(99)).expect("world");
         world.set_biology(BiologyConfig {
             mutation: MutationRates::none(),
-            ..BiologyConfig::reference()
+            ..common::biology()
         });
         for (k, bytes) in [&a, &b].iter().enumerate() {
             let genome = world.genomes().intern((*bytes).clone()).unwrap();
@@ -717,7 +720,7 @@ fn cilia_push_on_the_water_rather_than_on_nothing() {
     let mut world = World::new(patchy(7)).unwrap();
     world.set_biology(BiologyConfig {
         mutation: MutationRates::none(),
-        ..BiologyConfig::reference()
+        ..common::biology()
     });
     let genome = world.genomes().intern(sighted).unwrap();
     let id = world.spawn_cell(CellSeed {

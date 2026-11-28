@@ -541,6 +541,11 @@ const FOUNDATIONS: &[&str] = &[
     "economy",
 ];
 
+/// Goal files: every test an `#[ignore]`d `acceptance_*`, run nightly against the latest economy.
+/// The milestone files hold goals too, beside the guards that share their helpers; these are the
+/// files that hold nothing else.
+const GOALS: &[&str] = &["goals"];
+
 /// Mechanism files too slow for every push: they simulate populations over many thousands of
 /// ticks. `cargo slow`.
 const SLOW_MECHANISMS: &[&str] = &["m2_life", "m3_chemotaxis", "m5_phylogeny", "m8_ecology"];
@@ -639,7 +644,7 @@ fn alias_targets(alias: &str) -> Vec<String> {
 fn every_test_file_is_in_exactly_one_group_and_obeys_it() {
     let files = test_files(&crate_root().join("tests"));
     let names: Vec<&str> = files.iter().map(|(n, _)| n.as_str()).collect();
-    for listed in FOUNDATIONS.iter().chain(SLOW_MECHANISMS).chain(REPORTS) {
+    for listed in FOUNDATIONS.iter().chain(SLOW_MECHANISMS).chain(REPORTS).chain(GOALS) {
         assert!(names.contains(listed), "{listed} is listed in a test group and does not exist");
     }
     for (name, text) in &files {
@@ -653,6 +658,17 @@ fn every_test_file_is_in_exactly_one_group_and_obeys_it() {
                  of that group",
                 tests - ignored
             );
+        } else if GOALS.contains(&name.as_str()) {
+            assert_eq!(tests, ignored, "tests/{name}.rs is a goal file and runs nightly, not every push");
+            for line in text.lines().map(str::trim) {
+                if let Some(rest) = line.strip_prefix("fn ") {
+                    let is_test_fn = text.contains(&format!("]\nfn {}", rest.split('(').next().unwrap_or("")));
+                    assert!(
+                        !is_test_fn || rest.starts_with("acceptance_"),
+                        "tests/{name}.rs: goal `{rest}` is not named `acceptance_*`, so `cargo goals` will not run it"
+                    );
+                }
+            }
         } else if !FOUNDATIONS.contains(&name.as_str()) && tests > 0 {
             assert!(
                 tests > ignored,
@@ -674,7 +690,7 @@ fn every_test_file_is_in_exactly_one_group_and_obeys_it() {
     fast.sort();
     let mut want: Vec<String> = names
         .iter()
-        .filter(|n| !SLOW_MECHANISMS.contains(n) && !REPORTS.contains(n))
+        .filter(|n| !SLOW_MECHANISMS.contains(n) && !REPORTS.contains(n) && !GOALS.contains(n))
         .map(|s| (*s).to_string())
         .collect();
     want.push("roundtrip".to_string());
@@ -684,6 +700,11 @@ fn every_test_file_is_in_exactly_one_group_and_obeys_it() {
         "the `fast` alias (every push) must run every foundation and every mechanism file but the \
          slow ones; a test file that is in no alias is a test nobody runs"
     );
+
+    let goals = alias_targets("goals");
+    for g in GOALS {
+        assert!(goals.iter().any(|t| t == g), "the `goals` alias does not run tests/{g}.rs");
+    }
 
     let mut slow = alias_targets("slow");
     slow.sort();
@@ -727,7 +748,10 @@ fn a_mechanism_test_names_the_economy_it_measures() {
     let dirs = [crate_root().join("tests"), workspace_root().join("crates/mm-app/tests")];
     for dir in dirs {
         for (name, text) in test_files(&dir) {
-            if FOUNDATIONS.contains(&name.as_str()) || REPORTS.contains(&name.as_str()) {
+            if FOUNDATIONS.contains(&name.as_str())
+                || REPORTS.contains(&name.as_str())
+                || GOALS.contains(&name.as_str())
+            {
                 continue;
             }
             // A file every test of which is ignored is a probe: a report by another name.

@@ -46,6 +46,10 @@ fn archetypes() -> Vec<(&'static str, Vec<u8>)> {
         ("hunt", asm("genomes/sentinel.mm")),
         ("filt", asm("genomes/sponge.mm")),
         ("engulf", asm("genomes/engulfer.mm")),
+        // The two the slide most needs to be able to hold and never has: a heterotroph with no
+        // chloroplast at all, and a hunter that sees and swims.
+        ("ghoul", asm("genomes/ghoul.mm")),
+        ("stalk", asm("genomes/stalker.mm")),
     ]
 }
 
