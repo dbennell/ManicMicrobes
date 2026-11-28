@@ -10,7 +10,7 @@
 //! made the main signal (`CLAUDE.md`, "Test groups").
 //!
 //! Every test here is a goal: `#[ignore]`d, run nightly by `cargo goals`, against the **latest**
-//! economy, over ten fixed seeds and eight worlds at 60,000 ticks — the length `docs/ZOO.md`
+//! economy, over ten fixed seeds and nine worlds at 60,000 ticks — the length `docs/ZOO.md`
 //! §10.15 found a predator's curve needs before anything about it can be read. Each passes "in at
 //! least seven of ten seeds", which is CLAUDE.md's form for a stochastic result.
 //!
@@ -32,9 +32,11 @@ use mm_core::ruleset::RulesetLibrary;
 use mm_core::{Placement, Scenario, World};
 
 /// The worlds: one of each kind the library has — the control, a gradient, a sparse world, a
-/// rival-light world, a seasonal one, open water, a lean one and a shallows.
-const WORLDS: [&str; 8] = [
+/// rival-light world, a seasonal one, open water, a lean one, a shallows, and an estuary: the one
+/// world with food flowing in, which is the kind of place a way of living without light needs.
+const WORLDS: [&str; 9] = [
     "soup.ron",
+    "the_estuary.ron",
     "the_vent.ron",
     "the_scattering.ron",
     "the_thicket.ron",
@@ -216,7 +218,7 @@ fn bout(world: &'static str, seed: u64, ticks: u64, lib: &RulesetLibrary) -> Bou
     Bout { world, seed, total, lineages, deaths, cell_ticks, meals }
 }
 
-/// Every bout, computed once per process and shared by every goal: eight worlds by ten seeds is
+/// Every bout, computed once per process and shared by every goal: nine worlds by ten seeds is
 /// the expensive part, and the goals are different questions asked of the same runs.
 fn bouts() -> &'static [Bout] {
     static BOUTS: OnceLock<Vec<Bout>> = OnceLock::new();
@@ -282,7 +284,7 @@ fn goal(name: &str, judge: impl Fn(&[&Bout]) -> (bool, String)) {
 
 /// More than one way of making a living, in most worlds.
 #[test]
-#[ignore = "goal: nightly, the latest economy, 8 worlds x 10 seeds x 60,000 ticks"]
+#[ignore = "goal: nightly, the latest economy, 9 worlds x 10 seeds x 60,000 ticks"]
 fn acceptance_more_than_one_way_to_live() {
     goal("more than one way to live", |bouts| {
         let mixed = bouts
@@ -296,7 +298,7 @@ fn acceptance_more_than_one_way_to_live() {
 
 /// The same physics, a different answer in a different world (`docs/ZOO.md` §8).
 #[test]
-#[ignore = "goal: nightly, the latest economy, 8 worlds x 10 seeds x 60,000 ticks"]
+#[ignore = "goal: nightly, the latest economy, 9 worlds x 10 seeds x 60,000 ticks"]
 fn acceptance_the_ranking_differs_by_world() {
     goal("the ranking differs by world", |bouts| {
         let winners: Vec<&str> = bouts.iter().filter_map(|b| b.winner()).collect();
@@ -321,7 +323,7 @@ fn acceptance_the_ranking_differs_by_world() {
 /// "Mostly without a chloroplast" counted hulks, which have no engine at all. "And mostly with a
 /// stomach or a spike" excluded the osmotroph, which is the commonest heterotroph there is.
 #[test]
-#[ignore = "goal: nightly, the latest economy, 8 worlds x 10 seeds x 60,000 ticks"]
+#[ignore = "goal: nightly, the latest economy, 9 worlds x 10 seeds x 60,000 ticks"]
 fn acceptance_something_lives_by_eating() {
     goal("something lives by eating", |bouts| {
         let found: Vec<String> = bouts
@@ -339,7 +341,7 @@ fn acceptance_something_lives_by_eating() {
 
 /// Somewhere, an armed lineage holds its own on a slide where cells are being eaten.
 #[test]
-#[ignore = "goal: nightly, the latest economy, 8 worlds x 10 seeds x 60,000 ticks"]
+#[ignore = "goal: nightly, the latest economy, 9 worlds x 10 seeds x 60,000 ticks"]
 fn acceptance_a_hunter_holds_its_own() {
     goal("a hunter holds its own", |bouts| {
         let found: Vec<String> = bouts
@@ -367,7 +369,7 @@ fn acceptance_a_hunter_holds_its_own() {
 /// thirty-odd thousand cell-ticks, a slide where almost nothing happens for as long as anyone
 /// watches — and at most one world in eight may be one.
 #[test]
-#[ignore = "goal: nightly, the latest economy, 8 worlds x 10 seeds x 60,000 ticks"]
+#[ignore = "goal: nightly, the latest economy, 9 worlds x 10 seeds x 60,000 ticks"]
 fn acceptance_the_slide_turns_over() {
     goal("the slide turns over", |bouts| {
         let rates: Vec<(&str, u64)> = bouts

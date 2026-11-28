@@ -24,31 +24,46 @@
         HALT
 
 ; ---------------------------------------------------------------- build the body
+;
+; The engine before the nucleus, and carbon by the spoonful. A daughter is born with no organelles
+; and half her mother's cytoplasm, and growth — cytoplasm becoming body — is automatic and costs
+; energy. In open water, where nothing presses on her, the first version's daughters spent their
+; whole inheritance growing from mass 15 to 230 while the mitochondrion that would have fed them
+; waited for carbon the growth kept taking (`heterotroph_probe::one_newborn_osmotroph`). A plant's
+; daughter is born into a jam, where growth is frozen, and never finds this out.
 
         GENE    #build
+        IMM     50
+        IMM     2               ; mitochondrion first: until it exists, nothing this cell eats is food
+        IMM     2
+        BUILD
         IMM     40              ; param
         IMM     1               ; nucleus
         IMM     1               ; slot 1
         BUILD
-        IMM     50
-        IMM     2               ; mitochondrion
-        IMM     2
-        BUILD
         RET
 
 ; ---------------------------------------------------------------- feed: food, air, bricks
+;
+; Eats what it can burn and no more, and divides only when it can endow a daughter. The first
+; version ate sixty sugar a cycle and divided at `ancestor.mm`'s threshold of a hundred, and in
+; `the_estuary` its daughters died at twenty to fifty ticks old with sugar inside them and no
+; energy (`heterotroph_probe::how_an_osmotroph_dies`): a daughter is born with half her mother's
+; cytoplasm and no organelles, so she inherited a turgor bill for the hoard and about forty units
+; to pay it with while she built a mitochondrion. A plant never meets this — it does not stockpile
+; the sugar it makes.
 
         GENE    #feed
-        IMM     60
-        IMM     8               ; sugar — the plants' surplus, and the whole of this cell's income
+        IMM     30              ; no more than it can burn — see the note on #divide
+        IMM     8               ; sugar, the whole of this cell's income
         EAT
         DROP
         IMM     40
         IMM     14              ; oxidant, to burn it with
         EAT
         DROP
-        IMM     16
-        IMM     4               ; carbon, to build a body out of
+        IMM     6
+        IMM     4               ; carbon, sparingly: a newborn that grows before its engine is built starves
         EAT
         DROP
         RET
@@ -70,7 +85,7 @@
         ONE
         ZERO
         OGET                    ; membrane slot 0, reading 1: energy
-        IMM     100
+        IMM     255
         CMP                     ; -1 if poor, 0 or 1 if it can afford to divide
         ONE
         ADD                     ; 0 if poor, non-zero if not

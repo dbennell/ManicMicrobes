@@ -330,7 +330,10 @@ fn what_the_pale_lineages_are() {
 fn does_an_osmotroph_live() {
     let ticks: u64 = std::env::var("MM_TICKS").ok().and_then(|s| s.parse().ok()).unwrap_or(40_000);
     let (ancestor, osmo) = (asm(&source("ancestor.mm")), asm(&source("osmotroph.mm")));
-    for name in ["soup", "the_lean_water", "the_thicket", "the_shallows", "predator_introduction"] {
+    let only = std::env::var("MM_WORLD").ok();
+    let worlds = ["soup", "the_lean_water", "the_thicket", "the_shallows", "predator_introduction", "the_estuary"];
+    for name in worlds.iter().filter(|w| only.as_deref().is_none_or(|o| o == **w)) {
+        let name = *name;
         let mut w = world(name, 0x60A1);
         let cohorts = w.place_community(&[("auto", &ancestor, 24), ("osmo", &osmo, 8)], Placement::Spread);
         let mut trace = Vec::new();
@@ -349,6 +352,45 @@ fn does_an_osmotroph_live() {
                 })
                 .count();
             trace.push((c.cohort("osmo").map_or(0, |r| r.cells), working, c.total));
+            // `MM_WHERE`: osmotrophs and dissolved sugar by vertical band of eight squares.
+            if std::env::var("MM_WHERE").is_ok() {
+                let width = w.substrate().width() as i32;
+                let height = w.substrate().height() as i32;
+                let bands = (width / 8).max(1);
+                let mut cells_in = vec![0u32; bands as usize];
+                for i in w.cells().iter() {
+                    if root.is_some_and(|r| mm_core::census::root_of(w.archive(), w.cells().species[i]) == r) {
+                        let x = mm_core::fixed::pos_to_square(w.cells().x[i]).clamp(0, width - 1);
+                        cells_in[(x / 8) as usize] += 1;
+                    }
+                }
+                let sugar: Vec<i64> = (0..bands)
+                    .map(|b| {
+                        let mut t = 0i64;
+                        for x in b * 8..(b * 8 + 8).min(width) {
+                            for y in 0..height {
+                                t += i64::from(w.substrate().chem_at(8, x, y));
+                            }
+                        }
+                        t / i64::from(8 * height) / 1024
+                    })
+                    .collect();
+                println!("    osmo by band {cells_in:?}  sugar/square by band {sugar:?}");
+                let mut inside: Vec<(i32, i32, i32, i32, i32)> = w
+                    .cells()
+                    .iter()
+                    .filter(|i| root.is_some_and(|r| mm_core::census::root_of(w.archive(), w.cells().species[*i]) == r))
+                    .map(|i| {
+                        let c = w.cells();
+                        let solute: i32 = c.interior(i).iter().map(|v| v / 1024).sum();
+                        (c.interior(i)[8] / 1024, solute, c.energy[i] / 1024, c.damage[i] / 1024, c.mass[i] / 1024)
+                    })
+                    .collect();
+                inside.sort_unstable();
+                if let Some(m) = inside.get(inside.len() / 2) {
+                    println!("    median osmo: sugar {} solute {} energy {} damage {} mass {}", m.0, m.1, m.2, m.3, m.4);
+                }
+            }
         }
         println!("{name:<22} osmo (cells, working heterotrophs, slide): {trace:?}");
     }
@@ -405,5 +447,111 @@ fn does_an_adult_devourer_live() {
             trace.push(c.cohort("devour").map_or(0, |r| r.cells));
         }
         println!("{name:<22} adult devourers: {trace:?}, eaten {eaten}");
+    }
+}
+
+/// How an osmotroph dies in the estuary: what it had in its last tick.
+#[test]
+#[ignore = "probe: run on purpose"]
+fn how_an_osmotroph_dies() {
+    use std::collections::BTreeMap;
+    let (ancestor, osmo) = (asm(&source("ancestor.mm")), asm(&source("osmotroph.mm")));
+    let mut w = world("the_estuary", 0x60A1);
+    let cohorts = w.place_community(&[("auto", &ancestor, 24), ("osmo", &osmo, 8)], Placement::Spread);
+    let root = cohorts[1].root;
+    let mine = |w: &World, i: usize| mm_core::census::root_of(w.archive(), w.cells().species[i]) == root;
+    // id -> (energy, damage, tolerance, mass, age, sugar, x)
+    let mut last: BTreeMap<mm_core::CellId, (i32, i32, i32, i32, u32, i32, i32)> = BTreeMap::new();
+    let mut deaths: Vec<(i32, i32, i32, i32, u32, i32, i32)> = Vec::new();
+    let mut born = 0usize;
+    let span: u64 = std::env::var("MM_TICKS").ok().and_then(|s| s.parse().ok()).unwrap_or(20_000);
+    for _ in 0..span {
+        w.run(1);
+        let mut now = BTreeMap::new();
+        for i in w.cells().iter().filter(|i| mine(&w, *i)) {
+            let c = w.cells();
+            let tol = mm_core::fixed::q10(i32::from(c.slots(i)[0].param));
+            let x = mm_core::fixed::pos_to_square(c.x[i]);
+            now.insert(c.id_at(i), (c.energy[i] / 1024, c.damage[i] / 1024, tol / 1024, c.mass[i] / 1024, c.age[i], c.interior(i)[8] / 1024, x));
+        }
+        born += now.keys().filter(|id| !last.contains_key(id)).count();
+        deaths.extend(last.iter().filter(|(id, _)| !now.contains_key(id)).map(|(_, v)| *v));
+        last = now;
+    }
+    println!("osmotrophs: {born} seen, {} died, {} alive", deaths.len(), last.len());
+    let starved = deaths.iter().filter(|d| d.0 < 30).count();
+    let broken = deaths.iter().filter(|d| d.1 * 10 >= d.2 * 9).count();
+    let tiny = deaths.iter().filter(|d| d.3 < 8).count();
+    println!("  starved (energy < 30) {starved}, membrane near tolerance {broken}, mass under 8 {tiny}");
+    let mut by_band = [0u32; 8];
+    for d in &deaths {
+        by_band[(d.6.clamp(0, 63) / 8) as usize] += 1;
+    }
+    println!("  deaths by band of eight squares, river on the left: {by_band:?}");
+    let mut alive_band = [0u32; 8];
+    for v in last.values() {
+        alive_band[(v.6.clamp(0, 63) / 8) as usize] += 1;
+    }
+    println!("  alive by band: {alive_band:?}");
+    for d in deaths.iter().filter(|d| d.6 < 16).take(8) {
+        println!("  died near the river: energy {} damage {}/{} mass {} age {} sugar {} x {}", d.0, d.1, d.2, d.3, d.4, d.5, d.6);
+    }
+}
+
+/// One newborn osmotroph, followed from birth: where its energy goes.
+#[test]
+#[ignore = "probe: run on purpose"]
+fn one_newborn_osmotroph() {
+    let (ancestor, osmo) = (asm(&source("ancestor.mm")), asm(&source("osmotroph.mm")));
+    let mut w = world("the_estuary", 0x60A1);
+    let cohorts = w.place_community(&[("auto", &ancestor, 24), ("osmo", &osmo, 8)], Placement::Spread);
+    let root = cohorts[1].root;
+    let mut seen = std::collections::BTreeSet::new();
+    for i in w.cells().iter() {
+        seen.insert(w.cells().id_at(i));
+    }
+    let mut followed = 0;
+    for _ in 0..20_000 {
+        w.run(1);
+        let newborn = w.cells().iter().find(|i| {
+            !seen.contains(&w.cells().id_at(*i))
+                && mm_core::census::root_of(w.archive(), w.cells().species[*i]) == root
+        });
+        for i in w.cells().iter() {
+            seen.insert(w.cells().id_at(i));
+        }
+        let Some(i) = newborn else { continue };
+        let id = w.cells().id_at(i);
+        println!("newborn at t={}", w.tick_count());
+        for t in 0..120 {
+            let Some(i) = w.cells_mut().index(id) else {
+                println!("  died at age {t}");
+                break;
+            };
+            if t % 6 == 0 {
+                let c = w.cells();
+                let organs: Vec<String> = c
+                    .slots(i)
+                    .iter()
+                    .filter(|o| o.is_present())
+                    .map(|o| format!("{}{}", o.kind.name(), if o.is_active() { "" } else { "(building)" }))
+                    .collect();
+                let solute: i32 = c.interior(i).iter().map(|v| v / 1024).sum();
+                println!(
+                    "  age {t:>3}: energy {:>4} mass {:>4} solute {:>4} sugar {:>3} carbon {:>3} | {}",
+                    c.energy[i] / 1024,
+                    c.mass[i] / 1024,
+                    solute,
+                    c.interior(i)[8] / 1024,
+                    c.interior(i)[4] / 1024,
+                    organs.join(" ")
+                );
+            }
+            w.run(1);
+        }
+        followed += 1;
+        if followed >= 2 {
+            break;
+        }
     }
 }

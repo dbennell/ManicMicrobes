@@ -807,8 +807,9 @@ fn strategy_mix_after(name: &str, ticks: u64) -> Option<Census> {
 // way to put cells on a slide is how the numbers stopped being comparable in the first place.
 
 /// Every scenario the library ships, so a new one cannot be added without being checked.
-const LIBRARY: [&str; 20] = [
+const LIBRARY: [&str; 21] = [
     "soup.ron",
+    "the_estuary.ron",
     "photosynthesis_or_die.ron",
     "predator_introduction.ron",
     "the_long_dusk.ron",
