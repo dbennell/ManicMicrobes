@@ -42,6 +42,7 @@ pub mod census;
 pub mod chem;
 pub mod config;
 pub mod ecology;
+pub mod economy;
 pub mod events;
 pub mod fixed;
 pub mod fluid;

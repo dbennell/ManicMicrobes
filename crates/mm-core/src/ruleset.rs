@@ -285,6 +285,16 @@ impl RulesetLibrary {
     ///
     /// An unknown name, a cycle, or a path that names no parameter.
     pub fn rules(&self, name: &str) -> Result<Rules, RulesetError> {
+        self.rules_over(name, Rules::default())
+    }
+
+    /// The rules a named set resolves to over `base` rather than over the defaults — which is how
+    /// a ruleset is read against the economy a scenario names.
+    ///
+    /// # Errors
+    ///
+    /// As [`RulesetLibrary::rules`].
+    pub fn rules_over(&self, name: &str, base: Rules) -> Result<Rules, RulesetError> {
         // Walk up to the root first, then apply downwards, so a child's change beats its
         // parent's rather than being overwritten by it.
         let mut chain: Vec<&Ruleset> = Vec::new();
@@ -302,7 +312,7 @@ impl RulesetLibrary {
             };
         }
 
-        let mut rules = Rules::default();
+        let mut rules = base;
         for set in chain.iter().rev() {
             for (path, value) in &set.set {
                 let v = params::Value::from_ron(value).ok_or_else(|| RulesetError::BadPath {
@@ -364,10 +374,30 @@ impl RulesetLibrary {
         text: &str,
         override_with: Option<&str>,
     ) -> Result<Scenario, RulesetError> {
+        self.load(text, override_with, None)
+    }
+
+    /// The same, read against economy `economy` whatever the file says.
+    ///
+    /// What a mechanism test that needs a ruleset uses, with [`crate::economy::REFERENCE`].
+    ///
+    /// # Errors
+    ///
+    /// As [`RulesetLibrary::load_scenario`].
+    pub fn load_scenario_under(&self, text: &str, economy: u16) -> Result<Scenario, RulesetError> {
+        self.load(text, None, Some(economy))
+    }
+
+    fn load(
+        &self,
+        text: &str,
+        override_with: Option<&str>,
+        economy: Option<u16>,
+    ) -> Result<Scenario, RulesetError> {
         // Only a genuine syntax error is a parse error. An ISA mismatch, a slide that cannot
         // exist, or a `set` block with a typo in it are all faults in the scenario, and calling
         // them "ruleset does not parse" sends whoever made one to look at the wrong file.
-        let mut scenario = Scenario::from_ron(text).map_err(|e| match e {
+        let mut scenario = Scenario::from_ron_under(text, economy).map_err(|e| match e {
             crate::scenario::ScenarioError::Parse(m) => RulesetError::Parse(m),
             other => RulesetError::Scenario(other.to_string()),
         })?;
@@ -381,34 +411,18 @@ impl RulesetLibrary {
             return Ok(scenario);
         }
 
-        // Layer two, complete: the engine's defaults with the named set applied.
-        let mut merged = to_value(&self.rules(&named)?)?;
-
-        // Layer three, sparse: whatever the scenario names inline, merged over it.
-        //
-        // Only the three config sub-trees go through `ron::Value`, and that restriction is
-        // load-bearing rather than tidiness. `ron::Value` does not carry an enum's variant name,
-        // so a whole `Scenario` cannot survive the round trip — `CurrentField::Still` comes back
-        // as a bare unit value and `into_rust` has nothing to turn it into. `Rules` holds only
-        // structs, numbers, flags and options, none of which have that problem, so the merge
-        // happens there and the terrain is never taken apart at all.
-        let document: ron::Value =
-            ron::from_str(text).map_err(|e| RulesetError::Parse(e.to_string()))?;
-        for key in ["biology", "vm", "chemicals"] {
-            let Some(over) = child(&document, key) else {
-                continue;
-            };
-            let under = child(&merged, key).unwrap_or_else(|| over.clone());
-            put(&mut merged, key, merge(under, over));
-        }
-
-        let rules: Rules = merged
-            .into_rust()
-            .map_err(|e| RulesetError::Parse(e.to_string()))?;
+        // Layers one and two, complete: the economy the scenario names, with the named set
+        // applied over it.
+        let base = crate::economy::rules(scenario.economy).unwrap_or_default();
+        let rules = layer(&self.rules_over(&named, base)?, &document_of(text)?)
+            .map_err(RulesetError::Parse)?;
         scenario.biology = rules.biology;
         scenario.vm = rules.vm;
         scenario.chemicals = rules.chemicals;
+        Self::finish(scenario, named)
+    }
 
+    fn finish(mut scenario: Scenario, named: String) -> Result<Scenario, RulesetError> {
         // Layer four, and the last word: the scenario's own dotted paths. `from_ron` has already
         // applied these once, over the engine's defaults — and the merge above has just
         // overwritten that with the ruleset's numbers, so they go on again here. Applying twice
@@ -425,6 +439,39 @@ impl RulesetLibrary {
         scenario.ruleset = named;
         Ok(scenario)
     }
+}
+
+fn document_of(text: &str) -> Result<ron::Value, RulesetError> {
+    ron::from_str(text).map_err(|e| RulesetError::Parse(e.to_string()))
+}
+
+/// Whether a parsed document names `key` at its top level.
+pub(crate) fn has_key(document: &ron::Value, key: &str) -> bool {
+    child(document, key).is_some()
+}
+
+/// Layer three: whatever a document names in its `biology`, `vm` and `chemicals` blocks, merged
+/// over a complete `base`.
+pub(crate) fn layer(base: &Rules, document: &ron::Value) -> Result<Rules, String> {
+    let mut merged = to_value(base).map_err(|e| e.to_string())?;
+    {
+        // Layer three, sparse: whatever the scenario names inline, merged over it.
+        //
+        // Only the three config sub-trees go through `ron::Value`, and that restriction is
+        // load-bearing rather than tidiness. `ron::Value` does not carry an enum's variant name,
+        // so a whole `Scenario` cannot survive the round trip — `CurrentField::Still` comes back
+        // as a bare unit value and `into_rust` has nothing to turn it into. `Rules` holds only
+        // structs, numbers, flags and options, none of which have that problem, so the merge
+        // happens there and the terrain is never taken apart at all.
+        for key in ["biology", "vm", "chemicals"] {
+            let Some(over) = child(document, key) else {
+                continue;
+            };
+            let under = child(&merged, key).unwrap_or_else(|| over.clone());
+            put(&mut merged, key, merge(under, over));
+        }
+    }
+    merged.into_rust().map_err(|e| e.to_string())
 }
 
 fn to_value<T: serde::Serialize>(v: &T) -> Result<ron::Value, RulesetError> {

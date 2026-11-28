@@ -294,6 +294,18 @@ pub enum Barrier {
 pub struct Scenario {
     /// The ISA the genomes in this scenario were written or evolved under.
     pub isa_version: u16,
+    /// The economy these rules are read against — see [`crate::economy`].
+    ///
+    /// The base layer of resolution: a scenario's own changes, and any ruleset it names, are
+    /// applied over [`crate::economy::rules`] of this version rather than over whatever the
+    /// defaults have become since. A recipe that does not say means the latest, which is the
+    /// policy `isa_version` already has. A *record* that does not say was written before
+    /// economies were numbered, and is read as economy 1 — see [`Scenario::from_ron`].
+    ///
+    /// Absent from a file it parses as 0, "unstamped", which [`Scenario::from_ron`] resolves
+    /// before anything reads it; no loaded scenario carries a 0.
+    #[serde(default)]
+    pub economy: u16,
     pub name: String,
     pub seed: u64,
 
@@ -409,6 +421,7 @@ impl Default for Scenario {
     fn default() -> Self {
         Scenario {
             isa_version: ISA_VERSION,
+            economy: crate::economy::ECONOMY_VERSION,
             name: "untitled".to_string(),
             seed: 0,
             width: 128,
@@ -447,12 +460,22 @@ pub enum ScenarioError {
     /// a typo in a block whose whole job is to change numbers would otherwise be a change that
     /// silently did nothing, which is the worst failure such a block can have.
     BadPath(String),
+    /// An economy this engine does not have: zero, or one published after it was built.
+    EconomyUnknown {
+        scenario: u16,
+        engine: u16,
+    },
 }
 
 impl std::fmt::Display for ScenarioError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ScenarioError::Parse(e) => write!(f, "{e}"),
+            ScenarioError::EconomyUnknown { scenario, engine } => write!(
+                f,
+                "scenario names economy {scenario}, and this engine knows economies 1 to \
+                 {engine}; its numbers would be read against rules it never meant"
+            ),
             ScenarioError::IsaMismatch { scenario, engine } => write!(
                 f,
                 "scenario was written for ISA version {scenario}, this engine is version \
@@ -477,11 +500,93 @@ impl Scenario {
     ///
     /// A syntax error, or an ISA version this engine cannot honour.
     pub fn from_ron(text: &str) -> Result<Scenario, ScenarioError> {
+        Scenario::from_ron_under(text, None)
+    }
+
+    /// [`Scenario::from_ron`], with the economy the rules are read against chosen by the caller
+    /// rather than by the file.
+    ///
+    /// `Some(crate::economy::REFERENCE)` is how a mechanism test reads a scenario file: the
+    /// world it describes, under numbers that cannot move under the test.
+    ///
+    /// # The base layer
+    ///
+    /// Parsing fills every field the file leaves out from the struct defaults, which are the
+    /// *latest* economy. Under any other economy the file's own `biology`, `vm` and `chemicals`
+    /// blocks are merged again over that economy's complete rules, so what the file says wins
+    /// and what it leaves out comes from the economy it names. For a complete record that merge
+    /// is a copy, apart from parameters added since it was written — which take the values of the
+    /// economy it was written under, which is the point.
+    ///
+    /// # Errors
+    ///
+    /// As [`Scenario::from_ron`], and [`ScenarioError::EconomyUnknown`].
+    pub fn from_ron_under(text: &str, economy: Option<u16>) -> Result<Scenario, ScenarioError> {
         let mut s: Scenario =
             ron::from_str(text).map_err(|e| ScenarioError::Parse(e.to_string()))?;
+        // Parsed again as a document only when it is needed, which is rarely: a `ron::Value` of
+        // a whole record is slow to build, and a snapshot reads its scenario on every load.
+        let document = || -> Result<ron::Value, ScenarioError> {
+            ron::from_str(text).map_err(|e| ScenarioError::Parse(e.to_string()))
+        };
+        let mut parsed = None;
+        match economy {
+            Some(v) => s.economy = v,
+            None if s.economy == 0 => {
+                // Unstamped. A record carries `isa_version` because `to_ron` writes every field;
+                // no shipped recipe does. One that carries the ISA stamp and not this one was
+                // written before economies were numbered, under the numbers that are now economy
+                // 1. A recipe that does not say means the latest.
+                let d = document()?;
+                s.economy = if crate::ruleset::has_key(&d, "isa_version") {
+                    1
+                } else {
+                    crate::economy::ECONOMY_VERSION
+                };
+                parsed = Some(d);
+            }
+            None => {}
+        }
+        s.check_economy()?;
+        if s.economy != crate::economy::ECONOMY_VERSION {
+            let d = match parsed {
+                Some(d) => d,
+                None => document()?,
+            };
+            let base = crate::economy::rules(s.economy).unwrap_or_default();
+            crate::ruleset::layer(&base, &d)
+                .map_err(ScenarioError::Parse)?
+                .apply_to(&mut s);
+        }
         s.apply_set()?;
         s.check_isa()?;
         Ok(s)
+    }
+
+    /// A scenario under [`crate::economy::REFERENCE`]: [`Scenario::default`]'s world with the
+    /// rules mechanism tests are written against.
+    #[must_use]
+    pub fn reference() -> Scenario {
+        let mut s = Scenario {
+            economy: crate::economy::REFERENCE,
+            ..Scenario::default()
+        };
+        crate::economy::reference().apply_to(&mut s);
+        s
+    }
+
+    /// # Errors
+    ///
+    /// [`ScenarioError::EconomyUnknown`] if this engine has no such economy.
+    pub fn check_economy(&self) -> Result<(), ScenarioError> {
+        if crate::economy::rules(self.economy).is_some() {
+            Ok(())
+        } else {
+            Err(ScenarioError::EconomyUnknown {
+                scenario: self.economy,
+                engine: crate::economy::ECONOMY_VERSION,
+            })
+        }
     }
 
     /// Fold [`Scenario::set`] into the three rules blocks.
@@ -584,6 +689,7 @@ impl Scenario {
         // The stamp, then who and where. Written whatever the baseline says, because a scenario
         // file with no name and no size is a puzzle rather than a short file.
         w.changed("isa_version", &self.isa_version, &base.isa_version)?;
+        w.changed("economy", &self.economy, &base.economy)?;
         w.always("name", &self.name)?;
         w.always("seed", &self.seed)?;
         w.always("width", &self.width)?;
@@ -819,6 +925,7 @@ impl Sparse {
 impl StateHash for Scenario {
     fn hash_state(&self, h: &mut StateHasher) {
         h.u16(self.isa_version);
+        h.u16(self.economy);
         h.u64(self.seed);
         h.u32(self.width);
         h.u32(self.height);
