@@ -1933,22 +1933,47 @@ impl World {
         members: &[(&str, &[u8], u32)],
         place: crate::Placement,
     ) -> Vec<crate::census::Cohort> {
-        let request: Vec<(&[u8], u32)> = members.iter().map(|(_, g, n)| (*g, *n)).collect();
-        let placed = self.place_cohort(&request, place);
-        members
-            .iter()
-            .enumerate()
-            .map(|(k, (label, bytes, _))| {
-                let landed = placed.get(k).copied().unwrap_or(0);
-                // Read back rather than assumed: `found` merges by fingerprint, so the root for
-                // this genome is whichever species already holds its fingerprint.
-                let root = crate::genome::Genome::new(bytes.to_vec())
-                    .ok()
-                    .and_then(|g| self.archive.root_for_fingerprint(g.fingerprint()))
-                    .unwrap_or(u32::MAX);
-                crate::census::Cohort::new(*label, root, landed)
-            })
-            .collect()
+        let total: u32 = members.iter().map(|(_, _, n)| *n).sum();
+        let mut taken = Vec::new();
+        let mut first = 0;
+        let mut cohorts: Vec<crate::census::Cohort> = Vec::with_capacity(members.len());
+        for (label, bytes, count) in members {
+            let before: std::collections::BTreeSet<CellId> =
+                self.cells.iter().map(|i| self.cells.id_at(i)).collect();
+            let landed = self.place_run(bytes, *count, place, first, total, &mut taken);
+            first += *count;
+            // Read back rather than assumed: `found` merges by fingerprint, so the root for this
+            // genome is whichever species already holds its fingerprint.
+            let genome = crate::genome::Genome::new(bytes.to_vec()).ok();
+            let mut root = genome
+                .as_ref()
+                .and_then(|g| self.archive.root_for_fingerprint(g.fingerprint()))
+                .unwrap_or(u32::MAX);
+            // Two cohorts of one call that resolved to one root — the same genome entered under
+            // two labels, or two genomes whose SimHash sketches collide (`osmotroph.mm` and
+            // `sponge.mm` do) — would be one lineage to the census, and every share measured on
+            // them would be a share of the pair. A cohort is a label someone chose to tell apart,
+            // so the later one is founded as a species of its own, the way the arena founds its
+            // two teams.
+            if root != u32::MAX && cohorts.iter().any(|c| c.root == root && c.label != *label) {
+                let fresh: Vec<usize> = self
+                    .cells
+                    .iter()
+                    .filter(|i| !before.contains(&self.cells.id_at(*i)))
+                    .collect();
+                if let Some(&i) = fresh.first() {
+                    let g = Arc::clone(&self.cells.genome[i]);
+                    let traits = crate::names::Traits::of(self.cells.slots(i), g.len());
+                    let distinct = self.archive.found_distinct(&g, traits, self.tick);
+                    for &j in &fresh {
+                        self.cells.species[j] = distinct;
+                    }
+                    root = distinct;
+                }
+            }
+            cohorts.push(crate::census::Cohort::new(*label, root, landed));
+        }
+        cohorts
     }
 
     /// Take a census of the slide, by descent.
