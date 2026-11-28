@@ -74,6 +74,17 @@ struct Lineage {
     cells: u32,
     /// Of those, how many carry a chloroplast.
     producers: u32,
+    /// Of those, how many carry the machinery to eat — a lysosome or a spike. A lower bound: a
+    /// cell with both is counted once.
+    eaters: u32,
+}
+
+impl Lineage {
+    /// Lives by eating rather than by light: mostly without a chloroplast, mostly armed or with a
+    /// stomach. An osmotroph or a shaded plant that has lost its chloroplast is neither.
+    fn heterotroph(&self) -> bool {
+        self.producers * 2 < self.cells && self.eaters * 2 > self.cells
+    }
 }
 
 struct Bout {
@@ -114,8 +125,11 @@ impl Bout {
         let shares: Vec<String> =
             self.lineages.iter().map(|l| format!("{} {:>4}", l.label, self.share(l.label))).collect();
         let turnover = if self.cell_ticks == 0 { 0 } else { self.deaths * 1_000_000 / self.cell_ticks };
+        let heterotrophs: Vec<&str> =
+            self.lineages.iter().filter(|l| l.cells > 0 && l.heterotroph()).map(|l| l.label).collect();
         format!(
-            "{:<22} seed {:#06x} {:>5} cells | {} | {turnover:>5} deaths/M cell-ticks, {} meals",
+            "{:<22} seed {:#06x} {:>5} cells | {} | {turnover:>5} deaths/M cell-ticks, {} meals | \
+             heterotrophs {heterotrophs:?}",
             self.world,
             self.seed,
             self.total,
@@ -173,6 +187,7 @@ fn bout(world: &'static str, seed: u64, ticks: u64, lib: &RulesetLibrary) -> Bou
                 label,
                 cells: reading.map_or(0, |r| r.cells),
                 producers: reading.map_or(0, |r| r.mix.producers),
+                eaters: reading.map_or(0, |r| r.mix.scavengers.max(r.mix.predators)),
             }
         })
         .collect();
@@ -274,6 +289,11 @@ fn acceptance_the_ranking_differs_by_world() {
 }
 
 /// Somewhere, a lineage lives by eating rather than by light.
+///
+/// A lineage counts when it is present and its cells mostly carry no chloroplast and mostly do
+/// carry a lysosome or a spike. The first form asked only for the missing chloroplast, which an
+/// osmotroph or a plant gone pale in the shade satisfies; it passed ten seeds of ten on both
+/// economies and so measured nothing (`docs/ECONOMY.md` §20.4).
 #[test]
 #[ignore = "goal: nightly, the latest economy, 8 worlds x 10 seeds x 60,000 ticks"]
 fn acceptance_something_lives_by_eating() {
@@ -283,7 +303,7 @@ fn acceptance_something_lives_by_eating() {
             .flat_map(|b| {
                 b.lineages
                     .iter()
-                    .filter(|l| b.share(l.label) >= PRESENT && l.producers * 2 < l.cells)
+                    .filter(|l| b.share(l.label) >= PRESENT && l.heterotroph())
                     .map(move |l| format!("{} in {}", l.label, b.world))
             })
             .collect();

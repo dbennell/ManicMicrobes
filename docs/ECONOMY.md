@@ -2336,7 +2336,7 @@ Economy 1 was run from the commit before economy 2 was published.
                                        economy 1      economy 2
   more than one way to live            10 of 10       10 of 10
   the ranking differs by world         10 of 10        9 of 10
-  something lives by eating            10 of 10       10 of 10
+  something lives by eating             0 of 10        0 of 10     (as tightened; see below)
   a hunter holds its own                2 of 10        9 of 10     <- the one that moved
   the slide turns over                  9 of 10        8 of 10
 
@@ -2354,11 +2354,17 @@ world with anything being eaten; it held ground by killing and leaving the body 
 Economy 2's armed lineages eat, in nine seeds of ten, and the engulfer — present nowhere before —
 is present in a quarter of all bouts. Meals are up ninetyfold.
 
-**Three of the five did not discriminate, and that is information about the goals.** Economy 1
+**Two of the five do not discriminate, and that is information about the goals.** Economy 1
 already held more than one way to live and a ranking that differed by world, which is
-ZOO.md §10.15's finding — the library *was* differentiated, by plants and filter feeders — and
-"something lives by eating" as first written counted any lineage mostly without a chloroplast,
-which an osmotroph or a shaded plant satisfies. It is tightened in the next commit.
+ZOO.md §10.15's finding — the library *was* differentiated, by plants and filter feeders.
+
+**"Something lives by eating" did not discriminate either, until it was tightened, and then
+neither economy passes it.** As first written it counted any lineage mostly without a
+chloroplast, which an osmotroph or a plant gone pale in the shade satisfies; both economies
+passed ten of ten. It now also asks that the lineage mostly carry a lysosome or a spike. Re-run
+on both, all 160 bouts: **not one lineage, at any share, on any world, lives without light.** The
+nightly run is red on this goal, and it is meant to be — it is the next thing the economy has to
+make possible, and it is said below.
 
 ### 20.5 What is still missing, as findings
 
