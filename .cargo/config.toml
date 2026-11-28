@@ -76,6 +76,7 @@ fast = [
     "--test", "sponge",
     "--test", "upper_half",
     "--test", "predation",
+    "--test", "autotrophy",
 ]
 
 # `cargo fast` is `-p mm-core -p mm-asm`, and this one lives in mm-app: the guard that the build

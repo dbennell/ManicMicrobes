@@ -1034,6 +1034,15 @@ pub struct BiologyConfig {
     ///
     /// Zero switches the check off, which is what a scenario studying unbounded growth wants.
     pub split_pressure: i32,
+    /// The chloroplast a seeded founder is handed, as its `param`; zero hands none.
+    ///
+    /// A founder is given a finished body so that bootstrapping from a bare membrane is not
+    /// something every run has to survive first. That body used to include a chloroplast whatever
+    /// the genome said, so every lineage on every slide started as a plant — a predator authored
+    /// to hunt was an autotroph carrying luggage, and the census could not tell them apart
+    /// (`docs/ZOO.md` §3). At zero a founder that wants to photosynthesise builds its own, which
+    /// every shipped genome that means to already does.
+    pub founder_chloroplast: u8,
     /// How much of a crowded cell's separation is shared out among the contacts asking for it,
     /// `Q10`. Zero sums them, `Q10_ONE` averages them.
     ///
@@ -1097,6 +1106,7 @@ impl crate::state_hash::StateHash for BiologyConfig {
         h.i32(self.division_matter);
         h.i32(self.division_energy);
         h.i32(self.split_pressure);
+        h.u8(self.founder_chloroplast);
         h.i32(self.max_mass);
         h.i32(self.separation_relax);
         h.u64(self.structural_chemical as u64);
@@ -1146,6 +1156,7 @@ impl crate::state_hash::StateHash for BiologyConfig {
         h.i32(r.respiration_efficiency);
         h.i32(r.reactive_fraction);
         h.i32(r.throughput_per_param);
+        h.i32(r.photosynthesis_per_param);
         h.i32(r.latent_per_substrate);
         h.i32(r.fixation_inhibition);
         h.i32(r.fixation_energy);
@@ -1257,6 +1268,7 @@ impl Default for BiologyConfig {
             // population against 1.5. It costs about 45% of the cells against 3.0, which is the
             // honest price of them not being inside each other.
             split_pressure: q10(1),
+            founder_chloroplast: 60,
             // **Off, and the reason is the same one that keeps `light_occlusion` and
             // `rigidity_gain` off.** It changes what a slide holds, and every acceptance result
             // in the tree was taken without it. A scenario that wants a rigid population turns it

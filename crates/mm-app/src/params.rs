@@ -141,6 +141,15 @@ pub const FIELDS: &[Field] = &[
                tick. Zero switches the ceiling off",
     },
     Field {
+        path: "founder_chloroplast",
+        label: "founder's chloroplast",
+        group: Group::Division,
+        unit: Unit::Count,
+        note: "the chloroplast a seeded cell is handed, as its size; zero hands none. Handing \
+               every founder one made every lineage a plant whatever its genome said — a \
+               predator you wrote was an autotroph carrying luggage",
+    },
+    Field {
         path: "split_pressure",
         label: "split pressure",
         group: Group::Division,
@@ -252,7 +261,18 @@ pub const FIELDS: &[Field] = &[
         label: "throughput per param",
         group: Group::Metabolism,
         unit: Unit::Q10,
-        note: "matter one unit of an organelle's size can convert per tick",
+        note: "matter one unit of an organelle's size can convert per tick — every converting \
+               organelle but the chloroplast",
+    },
+    Field {
+        path: "metabolism.rates.photosynthesis_per_param",
+        label: "photosynthesis per param",
+        group: Group::Metabolism,
+        unit: Unit::Q10,
+        note: "substrate one unit of chloroplast can fix per tick in full light. Above the \
+               mitochondrion's rate a lit cell is always full, light never limits it, and food \
+               is worthless to it; below, a plant is limited by its light and its mitochondrion \
+               has room that only eating can fill",
     },
     Field {
         path: "metabolism.rates.latent_per_substrate",

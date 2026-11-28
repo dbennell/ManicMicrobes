@@ -195,8 +195,20 @@ pub struct MetabolicRates {
     /// cell is not immortal, and therefore why a population at carrying capacity still turns
     /// over and selection still has something to act on.
     pub reactive_fraction: i32,
-    /// Matter one unit of `param` can convert per tick, `Q10`.
+    /// Matter one unit of `param` can convert per tick, `Q10` — every converting organelle but the
+    /// chloroplast, which has [`MetabolicRates::photosynthesis_per_param`].
     pub throughput_per_param: i32,
+    /// Substrate one unit of chloroplast `param` can fix per tick in full light, `Q10`.
+    ///
+    /// Its own rate rather than [`MetabolicRates::throughput_per_param`], and that separation is
+    /// the point. With one rate for both, the library's habit of a param-60 chloroplast beside a
+    /// param-50 mitochondrion meant every lit cell fixed more than it could burn — so its income
+    /// was capped by the *mitochondrion*, light never bound anything, shading had nothing to bite
+    /// on, and a heterotroph's food could only ever be redundant to a cell that photosynthesised
+    /// (`docs/ECONOMY.md` §1, `docs/ZOO.md` §2). Below the mitochondrion's rate a plant is limited
+    /// by the light falling on it, and its mitochondrion has spare capacity that only food can
+    /// fill.
+    pub photosynthesis_per_param: i32,
     /// Latent energy per unit of substrate chemical, `Q10` energy per `Q10` matter.
     ///
     /// Read from the chemical table's `energy_yield` in a scenario; kept here as the fallback
@@ -582,6 +594,7 @@ impl Default for MetabolicRates {
             // rather than rates, so they are untouched: halving a fraction changes the economy,
             // halving a rate changes only how many ticks it takes.
             throughput_per_param: Q10_ONE / 32,
+            photosynthesis_per_param: Q10_ONE / 32,
             latent_per_substrate: 64,
             // Halved, and this is the one that sets the pace. Measured before the change: a cell
             // sits at about 55 units of mass, division halves it, and regrowing at 0.25 a tick is
@@ -1644,10 +1657,12 @@ impl Metabolism {
             if o.kind != kind || !o.is_active() {
                 continue;
             }
-            let size = self
-                .rates
-                .throughput_per_param
-                .saturating_mul(o.param as i32);
+            let rate = if kind == OrganelleType::Chloroplast {
+                self.rates.photosynthesis_per_param
+            } else {
+                self.rates.throughput_per_param
+            };
+            let size = rate.saturating_mul(o.param as i32);
             let n = MetabolicChemistry::pathway_index(o.control[1]);
             if let Some(slot) = total.get_mut(n) {
                 *slot = slot.saturating_add(q10_scale(size, o.throttle()));
@@ -2259,6 +2274,7 @@ mod tests {
         let (mut cells, sub, chem, _, mut met, pool) = world();
         // Nothing else may move the interior while this is being read.
         met.rates.throughput_per_param = 0;
+        met.rates.photosynthesis_per_param = 0;
         met.rates.growth_rate = 0;
         met.rates.background_damage = 0;
         let i = spawn(&mut cells, &pool);
@@ -2311,6 +2327,7 @@ mod tests {
     fn a_vacuole_takes_solute_out_of_solution() {
         let (mut cells, sub, chem, _, mut met, pool) = world();
         met.rates.throughput_per_param = 0;
+        met.rates.photosynthesis_per_param = 0;
         met.rates.growth_rate = 0;
         met.rates.background_damage = 0;
         let i = spawn(&mut cells, &pool);
@@ -2422,6 +2439,7 @@ mod tests {
         let (mut cells, sub, chem, mut ledger, mut met, pool) = world();
         // No income, no conversions, no wear: the leak is the only thing moving.
         met.rates.throughput_per_param = 0;
+        met.rates.photosynthesis_per_param = 0;
         met.rates.growth_rate = 0;
         met.rates.background_damage = 0;
         met.rates.metabolic_floor = 0;

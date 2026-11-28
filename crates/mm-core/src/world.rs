@@ -2024,25 +2024,33 @@ impl World {
             // `max` rather than an exact fit, so that every genome which already fitted gets the
             // nucleus it has always been given and no result taken on one moves. Saturating into
             // a `u8` bounds it at 2,040 bytes, past which `bud` refuses and the inspector says so.
-            self.cells.slots_mut(i)[1] = crate::organelle::Organelle::finished(
-                crate::organelle::OrganelleType::Nucleus,
-                nucleus,
-            );
-            self.cells.slots_mut(i)[2] = crate::organelle::Organelle::finished(
-                crate::organelle::OrganelleType::Mitochondrion,
-                50,
-            );
-            self.cells.slots_mut(i)[3] = crate::organelle::Organelle::finished(
-                crate::organelle::OrganelleType::Chloroplast,
-                60,
-            );
+            self.fit_founder(i, nucleus);
             self.cells.interior_mut(i)[structural] = crate::fixed::q10(200);
-            self.cells.interior_mut(i)[11] = crate::fixed::q10(40);
-            self.cells.interior_mut(i)[14] = crate::fixed::q10(40);
             placed += 1;
         }
         self.adopt_current_contents_as_baseline();
         placed
+    }
+
+    /// The finished body a founder is handed: a nucleus of `nucleus`, a working mitochondrion,
+    /// the chloroplast [`BiologyConfig::founder_chloroplast`] says (none at zero), and enough
+    /// waste and oxidant to run them before the cell has to forage.
+    ///
+    /// One body for every way a cell is seeded — [`World::place_founders`] and the arena both — so
+    /// the rule about what a founder is given is written once and read from the economy.
+    pub fn fit_founder(&mut self, i: usize, nucleus: u8) {
+        use crate::organelle::{Organelle, OrganelleType};
+        let chloroplast = self.biology.founder_chloroplast;
+        let cells = &mut self.cells;
+        cells.slots_mut(i)[1] = Organelle::finished(OrganelleType::Nucleus, nucleus);
+        cells.slots_mut(i)[2] = Organelle::finished(OrganelleType::Mitochondrion, 50);
+        cells.slots_mut(i)[3] = if chloroplast > 0 {
+            Organelle::finished(OrganelleType::Chloroplast, chloroplast)
+        } else {
+            Organelle::empty()
+        };
+        cells.interior_mut(i)[11] = crate::fixed::q10(40);
+        cells.interior_mut(i)[14] = crate::fixed::q10(40);
     }
 
     /// Where the `k`th founder of `count` goes, in `POS`, or `None` if there is nowhere for it.
