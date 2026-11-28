@@ -714,7 +714,12 @@ impl Scenario {
         // The stamp, then who and where. Written whatever the baseline says, because a scenario
         // file with no name and no size is a puzzle rather than a short file.
         w.changed("isa_version", &self.isa_version, &base.isa_version)?;
-        w.changed("economy", &self.economy, &base.economy)?;
+        // Whenever it is not the latest, whatever the baseline says: a recipe that does not name
+        // its economy is read as the latest, so leaving it out moves every number the file did
+        // not mention.
+        if self.economy != crate::economy::ECONOMY_VERSION {
+            w.always("economy", &self.economy)?;
+        }
         w.always("name", &self.name)?;
         w.always("seed", &self.seed)?;
         w.always("width", &self.width)?;

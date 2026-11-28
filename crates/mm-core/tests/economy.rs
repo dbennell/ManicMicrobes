@@ -212,3 +212,22 @@ fn a_sparse_file_says_its_economy_only_when_it_is_not_the_latest() {
         assert!(text.contains("economy: 1"), "{text}");
     }
 }
+
+#[test]
+fn an_old_economys_world_saves_as_a_short_file_and_comes_back_the_same() {
+    let lib = RulesetLibrary::new();
+    for v in 1..=ECONOMY_VERSION {
+        let mut world = Scenario::default().rebased(v);
+        world.biology.division_energy = 12_345;
+        let base = lib.baseline_under("", v).unwrap();
+        let text = world.to_ron_sparse(&base).unwrap();
+        // Written against its own economy, the file says what the world changes and no more.
+        assert!(
+            text.contains("biology.division_energy") && text.matches(": ").count() < 12,
+            "economy {v}:\n{text}"
+        );
+        let back = lib.load_scenario(&text).unwrap();
+        assert_eq!(back.economy, v);
+        assert_eq!(Rules::of(&back), Rules::of(&world), "economy {v}");
+    }
+}

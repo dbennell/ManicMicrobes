@@ -631,7 +631,7 @@ pub fn scenario_ron(scenario: &Scenario, delta: bool) -> Result<String, FileErro
             .map_err(|e| FileError::Scenario(format!("cannot write this scenario out: {e}")));
     }
     let base = ruleset_library()
-        .baseline(&scenario.ruleset)
+        .baseline_under(&scenario.ruleset, scenario.economy)
         .map_err(|e| FileError::Scenario(format!("cannot write a delta: {e}")))?;
     scenario
         .to_ron_sparse(&base)

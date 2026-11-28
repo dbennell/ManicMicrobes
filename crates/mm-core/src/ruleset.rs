@@ -339,9 +339,26 @@ impl RulesetLibrary {
     ///
     /// An unknown name, a cycle, or a path that names no parameter.
     pub fn baseline(&self, name: &str) -> Result<Scenario, RulesetError> {
+        self.baseline_under(name, crate::economy::ECONOMY_VERSION)
+    }
+
+    /// [`RulesetLibrary::baseline`] under economy `economy`: what a file naming both starts from,
+    /// and so what a scenario stamped with an older economy should be written against.
+    ///
+    /// # Errors
+    ///
+    /// As [`RulesetLibrary::baseline`]; an economy this engine does not have is read as the
+    /// latest.
+    pub fn baseline_under(&self, name: &str, economy: u16) -> Result<Scenario, RulesetError> {
         let mut scenario = Scenario::default();
+        let Some(base) = crate::economy::rules(economy) else {
+            return self.baseline_under(name, crate::economy::ECONOMY_VERSION);
+        };
+        scenario.economy = economy;
+        base.apply_to(&mut scenario);
         if !name.is_empty() {
-            self.rules(name)?.apply_to(&mut scenario);
+            let base = crate::economy::rules(economy).unwrap_or_default();
+            self.rules_over(name, base)?.apply_to(&mut scenario);
             scenario.ruleset = name.to_string();
         }
         Ok(scenario)
