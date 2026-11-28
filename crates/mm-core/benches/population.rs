@@ -90,7 +90,7 @@ fn slide(seed: u64) -> Scenario {
                 per_square: (q10(400)) / 53,
             },
         ],
-        ..Scenario::default()
+        ..Scenario::reference()
     }
 }
 
@@ -234,7 +234,7 @@ fn grow_mixed(seed: u64) -> Option<World> {
     // Mutation off. See `MIXED` for why this is load-bearing rather than a simplification.
     world.set_biology(BiologyConfig {
         mutation: MutationRates::none(),
-        ..BiologyConfig::default()
+        ..BiologyConfig::reference()
     });
 
     // Founders on the same 8x8 lattice `grow` uses, so the two slides start from the same
@@ -327,8 +327,8 @@ fn grow(genome_file: &str, seed: u64) -> Option<World> {
     let bytes = assemble(genome_file);
     let mut world = World::new(slide(seed)).expect("world");
     world.set_biology(BiologyConfig {
-        mutation: MutationRates::default(),
-        ..BiologyConfig::default()
+        mutation: MutationRates::reference(),
+        ..BiologyConfig::reference()
     });
     for k in 0..64u32 {
         let genome = world.genomes().intern(bytes.clone()).expect("interned");
@@ -556,6 +556,7 @@ fn breakdown_of(label: &str, mut world: World) {
     let spike_damage = world.biology().ecology.spike_damage;
     let em_range = world.biology().ecology.em_range;
     let chemistry = world.biology().metabolism.catalogue.metabolism;
+    let far_sight = world.biology().ecology.far_sight;
     // Cloned once, because `execute` wants the cells mutably and the substrate shared, and
     // both live in the same `World`. Outside the timed loop, so it costs the measurement
     // nothing.
@@ -577,6 +578,8 @@ fn breakdown_of(label: &str, mut world: World) {
             1,
             spike_damage,
             em_range,
+            &mm_core::glow::GlowField::default(),
+            far_sight,
             chemistry,
             &crowding,
         );
@@ -628,6 +631,8 @@ fn breakdown_of(label: &str, mut world: World) {
     // Inside the timed loop, because `World::step` pays for it every tick.
     let mut eco_scan = Vec::new();
     let mut eco_eaten: Vec<mm_core::CellId> = Vec::new();
+    let mut deeds: Vec<mm_core::ecology::Deed> = Vec::new();
+    let catalogue = world.biology().metabolism.catalogue.clone();
     let t = Instant::now();
     for _ in 0..n {
         mm_core::ecology::scan_into(world.cells(), &mut eco_scan);
@@ -638,10 +643,11 @@ fn breakdown_of(label: &str, mut world: World) {
             &crowding,
             &slip,
             &ecology_cfg,
-            &chemistry,
+            &catalogue,
             &mut ledger,
             &eco_scan,
             &mut eco_eaten,
+            &mut deeds,
         ));
     }
     let ecology = t.elapsed() / n;
@@ -963,6 +969,8 @@ fn phase_bench(c: &mut Criterion) {
     let mut eco_substrate = substrate.clone();
     let mut eco_scan = Vec::new();
     let mut eco_eaten: Vec<mm_core::CellId> = Vec::new();
+    let mut deeds: Vec<mm_core::ecology::Deed> = Vec::new();
+    let catalogue = pristine.biology().metabolism.catalogue.clone();
     let mut world = pristine.clone();
     group.bench_function("ecology", |b| {
         b.iter(|| {
@@ -974,10 +982,11 @@ fn phase_bench(c: &mut Criterion) {
                 &crowding,
                 &slip,
                 &ecology_cfg,
-                &chemistry,
+                &catalogue,
                 &mut ledger,
                 &eco_scan,
                 &mut eco_eaten,
+                &mut deeds,
             ))
         })
     });
@@ -1039,6 +1048,7 @@ fn phase_bench(c: &mut Criterion) {
     let vm = world.scenario().vm;
     let spike_damage = world.biology().ecology.spike_damage;
     let em_range = world.biology().ecology.em_range;
+    let far_sight = world.biology().ecology.far_sight;
     let mut intents = mm_core::intent::IntentBuffer::new();
     intents.begin_tick(capacity);
     mm_core::biology::execute(
@@ -1051,8 +1061,10 @@ fn phase_bench(c: &mut Criterion) {
         1,
         spike_damage,
         em_range,
+        &mm_core::glow::GlowField::default(),
+        far_sight,
         chemistry,
-            &crowding,
+        &crowding,
     );
     let pool = world.genomes().clone();
     let config = world.biology().clone();
