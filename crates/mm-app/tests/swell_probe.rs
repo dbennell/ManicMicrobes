@@ -27,10 +27,10 @@ fn packed() -> Slide {
         let src = std::fs::read_to_string(path).expect("genome");
         mm_asm::assemble(&src).expect("assembles").bytes
     };
-    let mut world = World::new(Scenario::stress(64, 64)).expect("world");
+    let mut world = World::new(Scenario::stress(64, 64).rebased(mm_core::economy::REFERENCE)).expect("world");
     world.place_founders(&genome, 16);
     world.run(4000);
-    let mut slide = Slide::new(Scenario::stress(8, 8)).expect("slide");
+    let mut slide = Slide::new(Scenario::stress(8, 8).rebased(mm_core::economy::REFERENCE)).expect("slide");
     slide.set_world(world);
     slide
 }

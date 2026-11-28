@@ -762,7 +762,11 @@ fn a_mechanism_test_names_the_economy_it_measures() {
             for (n, line) in text.lines().enumerate() {
                 let code = line.split("//").next().unwrap_or("");
                 let raw_read = mentions(code, "Scenario::from_ron(") && !code.contains("to_ron");
-                if DEFAULTS.iter().any(|d| mentions(code, d)) || raw_read {
+                // A scenario built in code from the latest economy has to be moved onto the
+                // reference before a mechanism test may run on it.
+                let built = (mentions(code, "Scenario::stress(") || mentions(code, "arena_scenario("))
+                    && !code.contains("rebased(");
+                if DEFAULTS.iter().any(|d| mentions(code, d)) || raw_read || built {
                     offenders.push(format!("{}/{name}.rs:{}: {}", dir.display(), n + 1, line.trim()));
                 }
             }

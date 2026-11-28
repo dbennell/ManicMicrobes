@@ -84,7 +84,7 @@ fn nine(gravity: i32, current: CurrentField, jitter: i32) -> Slide {
     }
     world.adopt_current_contents_as_baseline();
 
-    let mut slide = Slide::new(Scenario::stress(8, 8)).expect("slide");
+    let mut slide = Slide::new(Scenario::stress(8, 8).rebased(mm_core::economy::REFERENCE)).expect("slide");
     slide.set_world(world);
     slide.set_camera(8.0, 8.0, 16.0, 16.0);
     slide.set_zoom(64.0);

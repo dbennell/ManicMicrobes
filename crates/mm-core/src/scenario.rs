@@ -575,6 +575,31 @@ impl Scenario {
         s
     }
 
+    /// The same world under economy `economy`: whatever this scenario changes relative to its own
+    /// economy, moved onto that one — the layering a file naming `economy:` gets.
+    ///
+    /// What a mechanism test does with a scenario built in code, like [`Scenario::stress`], which
+    /// starts from the latest economy: `Scenario::stress(64, 64).rebased(economy::REFERENCE)`. An
+    /// economy this engine does not have leaves the scenario as it was.
+    #[must_use]
+    pub fn rebased(mut self, economy: u16) -> Scenario {
+        let (Some(from), Some(onto)) = (
+            crate::economy::rules(self.economy),
+            crate::economy::rules(economy),
+        ) else {
+            return self;
+        };
+        let mut rules = onto;
+        for (path, value) in crate::params::diff(&from, &crate::ruleset::Rules::of(&self)) {
+            if let Some(r) = crate::params::set(&rules, &path, value) {
+                rules = r;
+            }
+        }
+        rules.apply_to(&mut self);
+        self.economy = economy;
+        self
+    }
+
     /// # Errors
     ///
     /// [`ScenarioError::EconomyUnknown`] if this engine has no such economy.

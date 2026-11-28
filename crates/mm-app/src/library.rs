@@ -1033,7 +1033,11 @@ mod tests {
         library
             .insert("lean_light", &std::fs::read_to_string(&path).expect("read"))
             .expect("the file it just wrote should parse");
-        assert_eq!(library.rules("lean_light").expect("resolve"), moved);
+        // Resolved over the same base the diff was taken against.
+        assert_eq!(
+            library.rules_over("lean_light", base).expect("resolve"),
+            moved
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }

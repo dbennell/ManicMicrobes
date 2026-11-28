@@ -30,7 +30,7 @@ fn packed(size: u32, ticks: u64) -> World {
     let mut world = World::new(Scenario {
         width: size,
         height: size,
-        ..Scenario::stress(size, size)
+        ..Scenario::stress(size, size).rebased(mm_core::economy::REFERENCE)
     })
     .expect("world");
     world.place_founders(&genome, 16);
