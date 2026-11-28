@@ -1269,7 +1269,8 @@ impl Default for BiologyConfig {
             // population against 1.5. It costs about 45% of the cells against 3.0, which is the
             // honest price of them not being inside each other.
             split_pressure: q10(1),
-            founder_chloroplast: 60,
+            // Economy 2. A founder is what its genome makes it.
+            founder_chloroplast: 0,
             // **Off, and the reason is the same one that keeps `light_occlusion` and
             // `rigidity_gain` off.** It changes what a slide holds, and every acceptance result
             // in the tree was taken without it. A scenario that wants a rigid population turns it

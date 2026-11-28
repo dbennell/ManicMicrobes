@@ -35,7 +35,7 @@ already ships.
 
 ```sh
 cargo build --workspace
-cargo fast          # ~500 tests in seconds; see .cargo/config.toml for what it skips and why
+cargo fast          # ~780 foundation and mechanism tests in about a minute
 ```
 
 From a clean clone the first build is the slow one — almost all of it is Bevy, and it leaves
@@ -99,16 +99,20 @@ exits non-zero if one breaks, so it is usable directly from CI.
 ### Tests and gates
 
 ```sh
-cargo fast                                   # the inner loop, after every change
-cargo slow                                   # the four evolutionary runs, before a commit
-cargo full                                   # everything, as CI runs it — the better part of an hour
-cargo test -p mm-core                        # the simulation only
+cargo fast                                   # foundations + mechanisms, after every change
+cargo slow                                   # the four slow mechanism binaries, before a commit
+cargo goals                                  # the ecology and milestone goals — nightly, hours
+cargo report                                 # what the shipping economy does; never fails
+cargo full                                   # everything not ignored — the better part of an hour
 cargo test --release --test totality_fuzz    # the long fuzz; release only
 cargo bench --workspace                      # criterion gates
 ```
 
-The three aliases are defined in `.cargo/config.toml`, which also says what `fast` leaves out and
-why. `full` is `cargo test --release --workspace`.
+The tests come in four groups — foundations, mechanisms, goals and reports — and `CLAUDE.md`,
+"Test groups", says what each may assert and which economy it runs on. In short: the invariants
+and the mechanisms gate every push; whether the slide holds more than one way of making a living
+is asked every night, of the economy that ships (`.github/workflows/nightly.yml`). The aliases are
+in `.cargo/config.toml`.
 
 `cargo fast` and `cargo build-include` are also what CI runs on `main` and on every pull request,
 and what the `pre-push` hook runs before anything leaves the machine. Hooks are not installed by

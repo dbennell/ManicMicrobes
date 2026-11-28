@@ -40,7 +40,7 @@ use crate::ruleset::Rules;
 use crate::state_hash::StateHasher;
 
 /// The latest economy, and the one [`Rules::default`] is.
-pub const ECONOMY_VERSION: u16 = 1;
+pub const ECONOMY_VERSION: u16 = 2;
 
 /// The economy mechanism tests are written against.
 ///
@@ -62,7 +62,17 @@ pub const REFERENCE: u16 = 1;
 /// against it. Its value in that economy must be the one that reproduces how the engine behaved
 /// before it existed — usually zero, "off" — and if the latest economy has it at anything else,
 /// that is a change, and it goes in this table like any other.
-pub const HISTORY: &[(u16, &str, Value)] = &[];
+pub const HISTORY: &[(u16, &str, Value)] = &[
+    // Economy 2: a kill is a meal, a pinned cell can be swallowed, a founder is what its genome
+    // makes it, a mitochondrion has room only food can fill, and a jam costs the jammed.
+    // `docs/ECONOMY.md` §20 is the measurement.
+    (2, "biology.ecology.kill_feeds_killer", Value::Bool(false)),
+    (2, "biology.ecology.engulf_crowd_relief", Value::Int(0)),
+    (2, "biology.ecology.engulf_ratio_floor", Value::Int(2048)),
+    (2, "biology.ecology.crowding_damage", Value::Int(0)),
+    (2, "biology.founder_chloroplast", Value::Int(60)),
+    (2, "biology.metabolism.rates.throughput_per_param", Value::Int(32)),
+];
 
 /// The rules of economy `version`, or `None` for a version this engine does not have.
 #[must_use]

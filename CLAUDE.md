@@ -251,6 +251,8 @@ docs/MORPHOLOGY.md  the six organelles that reach outside the membrane and were 
                   anyway — cilia, flagella, spikes, holdfasts, exoenzymes — plus the shell and the
                   junction. What may be drawn from what state, and why the limbs are their own
                   pipeline rather than lines added to `cell.wgsl`.
+crates/mm-core/economies/   every published economy, every parameter, by dotted path. Never edited.
+crates/mm-core/tests/goals.rs  the ecology goals: the main signal, nightly (`cargo goals`).
 README.md         what this is and where to look. Written for somebody arriving.
 tools/            scripts that turn a screenshot into numbers.
 scenarios/        .ron scenario configs — the *worlds*: size, light, current, chemistry seeding,

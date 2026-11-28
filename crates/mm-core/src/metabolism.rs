@@ -610,7 +610,12 @@ impl Default for MetabolicRates {
             // `reactive_fraction` and `latent_per_substrate` are *fractions and conversions*
             // rather than rates, so they are untouched: halving a fraction changes the economy,
             // halving a rate changes only how many ticks it takes.
-            throughput_per_param: Q10_ONE / 32,
+            // Economy 2: doubled, for the mitochondrion — the chloroplast has its own rate below
+            // and kept it. A param-50 mitochondrion can now burn more than a param-60 chloroplast
+            // fixes, so a lit cell is limited by its light rather than by its engine, and the
+            // spare capacity is something only food can fill. Taking light *away* to make the
+            // same gap was measured first and emptied the dim worlds (`docs/ECONOMY.md` §20).
+            throughput_per_param: Q10_ONE / 16,
             photosynthesis_per_param: Q10_ONE / 32,
             latent_per_substrate: 64,
             // Halved, and this is the one that sets the pace. Measured before the change: a cell

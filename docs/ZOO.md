@@ -11,6 +11,10 @@ says on its own.
 
 ## 0. Where this stands, for whoever comes back to it
 
+> **Economy 2 ships now** (`docs/ECONOMY.md` §20). Everything below measures economy 1. What this
+> document asked for — a world that can tell one way of making a living from another — is now
+> asked every night by `tests/goals.rs`, against the economy that ships, rather than argued here.
+
 ### What is settled
 
 - **The economy is differentiated already.** Four pathways, each naming its own substrate, oxidant

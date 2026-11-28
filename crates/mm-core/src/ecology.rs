@@ -428,9 +428,14 @@ impl Default for EcologyConfig {
             // than a thing any cell does to its neighbour, and low enough that the ordinary
             // spread of sizes on a grown slide puts some pairs within reach of it.
             engulf_ratio: Q10_ONE * 2,
-            engulf_crowd_relief: 0,
-            engulf_ratio_floor: Q10_ONE * 2,
-            kill_feeds_killer: false,
+            // Economy 2. A quarter of a mouthful off for each neighbour pinning the victim, down to
+            // a mouth a quarter bigger than it: on a grown slide, where every cell is stuck at
+            // much the same mass, the twice-the-bulk rule meant nothing was ever swallowed.
+            engulf_crowd_relief: Q10_ONE / 4,
+            engulf_ratio_floor: Q10_ONE * 5 / 4,
+            // Economy 2. A spike kill fed the water and every plant near it; the armed lineages
+            // won by clearing room, not by eating (`docs/ECONOMY.md` §19).
+            kill_feeds_killer: true,
             engulf_energy: Q10_ONE / 32,
             // On, not zero. `docs/ZOO.md` §2 blames the slide being a monoculture on exactly the
             // habit of landing a mechanism defaulted off, and this one has a measured asymmetry
@@ -464,10 +469,13 @@ impl Default for EcologyConfig {
             // Half and half, because flesh is both and there is no reason in the physics to
             // prefer either. It is the first cut, not a result — `mm_core::balance` decides it.
             digestion_structural_share: Q10_ONE / 2,
-            // Off by default, on the evidence. See the field's own note: measured against a run
-            // with it at `Q10_ONE / 64`, it moved the settled population by 1.3% and killed
-            // almost nobody. `split_pressure` is what bounds a crowd now.
-            crowding_damage: 0,
+            // Economy 2. Off in economy 1, where measured on its own it "moved the settled
+            // population by 1.3% and killed almost nobody". Measured with the rest of economy 2 it
+            // is what keeps a jammed slide turning over: the soup went from three deaths per
+            // million cell-ticks to fifty-four, and it costs only the cells being pressed, where
+            // `senescence` — the other candidate — costs every poor cell and emptied the dim
+            // worlds (`docs/ECONOMY.md` §20).
+            crowding_damage: Q10_ONE / 64,
             crowding_grace: 64,
             // `biology::radius` of a cell of about thirty units of mass, which is what the
             // ancestors are seeded at: a quarter of a square plus five eighths.

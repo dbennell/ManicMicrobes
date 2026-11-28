@@ -18,6 +18,12 @@ cargo test --release -p mm-core --test economy_probe -- --ignored --nocapture --
 
 ## 0. Where this stands, for whoever comes back to it
 
+> **Economy 2 ships now, and §20 is the account.** Everything from §1 to §19 measures economy 1,
+> which is frozen in `crates/mm-core/economies/1.ron` and is what the mechanism tests still run on.
+> Its findings are why economy 2 is what it is — a kill feeds the killer, a pinned cell can be
+> swallowed, a founder is what its genome makes it, a mitochondrion has room only food can fill,
+> and a jam costs the jammed — but its *numbers* describe a world that no longer ships.
+
 This document has grown by measurement, and several of its later sections **correct earlier
 ones**. Read this page before trusting anything below it.
 
@@ -2244,3 +2250,129 @@ prey and focal gives one root and `Cohort` cannot tell the two arms apart — it
 says so. Reading the ancestor against itself needs `found_distinct`, which is what the arena uses
 and this probe does not.
 
+
+---
+
+## 20. Economy 2, and how it was chosen
+
+*The first economy published under `crates/mm-core/src/economy.rs`. Economy 1 is every number
+this document measured up to §19; it is frozen in `crates/mm-core/economies/1.ron`, and the
+mechanism tests still run on it. Economy 2 is what ships.*
+
+### 20.1 What changed, and the one finding each answers
+
+| parameter | economy 1 | economy 2 | answers |
+| --- | ---: | ---: | --- |
+| `ecology.kill_feeds_killer` | off | **on** | §19 — a spike kill fed the water; the winning armed lineage ate 1 `Q10` per cell-tick against an upkeep of 497 |
+| `ecology.engulf_crowd_relief` | 0 | 256 | ZOO.md §10.3 — a grown slide is cells stuck at one mass, so twice-the-bulk was never met |
+| `ecology.engulf_ratio_floor` | 2.0 | 1.25 | the least a mouthful falls to for a pinned victim |
+| `founder_chloroplast` | 60 | **0** | ZOO.md §3 — every founder was handed a chloroplast, so every lineage began a plant |
+| `metabolism.rates.throughput_per_param` | 32 | **64** | §1 — one rate for both engines meant every lit cell fixed more than it could burn, so food was redundant to it |
+| `ecology.crowding_damage` | 0 | 16 | ZOO.md §10.2 — a jammed slide was a photograph |
+
+`photosynthesis_per_param` is new and stays at economy 1's rate. Its existence is what makes the
+fourth row possible: with one shared rate, doubling it doubles photosynthesis too and nothing
+changes. Now a param-50 mitochondrion burns more than a param-60 chloroplast fixes — a lit cell is
+limited by its light, and the spare capacity is something only food can fill
+(`tests/autotrophy.rs`: a fed plant earns nothing more at economy 1's rates, over a fifth more once
+there is room). `senescence` is new and stays at zero — see 20.3.
+
+### 20.2 How the values were chosen: three rounds of the regime matrix
+
+Eight worlds, seven archetypes seeded together (`ghoul.mm` and `stalker.mm` added to the five of
+ZOO.md §5), 60,000 ticks, one seed per world. "Present" is a lineage at 50‰ or more. One seed per
+world, so read the shape, not the units.
+
+```text
+                                      present  monocultures  extinct   eaten   soup turnover
+  economy 1                                18        2          0        ~800        588
+  round 1  photosynthesis halved            —      3 of 6       2           —          —
+           ... and light occlusion          —      4 of 6       2           —          —
+  round 2  r1  kill feeds, crowd engulf    16        3          0        ~680          —
+           r2  ... no free chloroplast     15        4          0        ~450          —
+           r3  ... mitochondrion x2        20        2          0     ~23,700          3
+           r4  ... senescence 3072         11      1 of 6       2      ~2,650          —
+           r5  ... light occlusion          9      5 of 6       2      ~6,150          —
+  round 3  r3 + senescence 512             15      0 of 6       2     ~31,000        166
+           r3 + senescence 1024            13      3 of 7       1     ~31,000        251
+           r3 + crowding damage 16         20        2          0     ~24,000         54   <- economy 2
+```
+
+Three things this table says, in order of how much they matter.
+
+**Every uniform cut emptied a world.** Halving photosynthesis — the obvious way to make a plant
+light-limited — took `seasons` and `the_scattering` to zero and the armed lineages with them, on
+both draft arms. So did senescence at every strength tried, and light occlusion. That is
+ZOO.md §10.5's rule again, met three more times: a cost everybody pays lands on the costliest
+loadout and the dimmest world first. The same gap opened from the other side — *more* room in the
+mitochondrion rather than *less* light — costs nobody anything, and is a scale economy only an
+eater can use. It is the only one of the six that raised the count of lineages present.
+
+**Meals went up thirtyfold.** 800 cells eaten across the eight worlds in economy 1, about 24,000
+in economy 2, nearly all of it from the mitochondrion row: a full stomach is finally worth more
+than a chloroplast's ration. The engulfer, which had never held ground anywhere, holds 5–25% on
+four worlds.
+
+**The turnover lever is the one that costs only the jammed.** r3 alone left the soup at three
+deaths per million cell-ticks — a photograph. Senescence fixed that and killed the dim worlds,
+because in a dim world every cell is poor. Crowding damage charges only cells pressed against
+their neighbours: the soup went to 54, nothing went extinct, and on that slide five strategies
+coexist, the sentinel at 9% and the engulfer at 25%.
+
+### 20.3 What stays off, and why that is not §1's habit
+
+`senescence` (`tests/senescence.rs`) and `light_occlusion` are built, tested and at zero. Not to
+protect a measurement taken without them — economy 2 moved every number this document quotes —
+but because measured *with* economy 2 each one emptied worlds. They are parameters for a scenario
+about ageing or about shade to ask for, and candidates for economy 3 once something makes the dim
+worlds richer.
+
+### 20.4 The goals, both economies, ten seeds
+
+`tests/goals.rs`, eight worlds by ten seeds by 60,000 ticks, the seven archetypes seeded together.
+Economy 1 was run from the commit before economy 2 was published.
+
+```text
+                                       economy 1      economy 2
+  more than one way to live            10 of 10       10 of 10
+  the ranking differs by world         10 of 10        9 of 10
+  something lives by eating            10 of 10       10 of 10
+  a hunter holds its own                2 of 10        9 of 10     <- the one that moved
+  the slide turns over                  9 of 10        8 of 10
+
+  cells eaten, all 80 bouts                 745         67,351
+  lineages present per world, mean         1.99           2.35
+  monocultures (one lineage ≥ 950‰)      27 of 80       23 of 80
+  engulfer present                          0             24
+  sentinel present                         17             15
+  stalker / ghoul present                 0 / 1          1 / 0
+```
+
+**The one that moved is the one that mattered.** Economy 1 had an armed lineage on the slide as
+often as economy 2 does — seventeen bouts against fifteen — but in only two seeds did it share a
+world with anything being eaten; it held ground by killing and leaving the body to the plants.
+Economy 2's armed lineages eat, in nine seeds of ten, and the engulfer — present nowhere before —
+is present in a quarter of all bouts. Meals are up ninetyfold.
+
+**Three of the five did not discriminate, and that is information about the goals.** Economy 1
+already held more than one way to live and a ranking that differed by world, which is
+ZOO.md §10.15's finding — the library *was* differentiated, by plants and filter feeders — and
+"something lives by eating" as first written counted any lineage mostly without a chloroplast,
+which an osmotroph or a shaded plant satisfies. It is tightened in the next commit.
+
+### 20.5 What is still missing, as findings
+
+- **The roaming hunter.** `stalker.mm` — eyes, cilia and a spike — is present in one bout of
+  eighty. ZOO.md §10.13's diagnosis stands: on a slide this crowded the prey is already touching
+  you, so a touch sensor (`sentinel.mm`) does the job for a third of the upkeep. A roamer needs a
+  world sparse enough to search and rich enough to feed one, and the library has nothing between
+  the soup and `the_scattering`'s cliff. That is a scenario to author next, not a price to move.
+- **The pure heterotroph.** `ghoul.mm` — the scavenger without a chloroplast — holds nowhere in
+  either economy. Economy 2 lets a mitochondrion burn more than light can supply, but a cell with
+  *no* light income has to cover its whole bill from carrion, and carrion is now mostly eaten by
+  whoever made the kill. The engulfer is the heterotroph that lives — it carries a chloroplast and
+  tops up.
+- **Turnover on the big rich slides.** `the_open_water` settles at 13–19 deaths per million
+  cell-ticks and the soup at 14–84: crowding damage at 16 is enough to keep most worlds moving and
+  not those. The parameter starving it is `crowding_damage` against `split_pressure` on slides
+  where light is uniform and plentiful.
