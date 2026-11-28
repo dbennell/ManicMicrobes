@@ -25,7 +25,7 @@ fn slide() -> Scenario {
         light: LightRegime::Uniform { intensity: 0 },
         current: CurrentField::Still,
         jitter: 0,
-        ..Scenario::default()
+        ..Scenario::reference()
     }
 }
 
@@ -154,7 +154,7 @@ fn a_wall_drawn_by_hand_is_in_the_scenario_and_survives_being_saved() {
     assert_eq!(world.scenario().barriers.len(), 3);
 
     let text = world.scenario().to_ron().expect("render");
-    let back = World::new(Scenario::from_ron(&text).expect("parse")).expect("world");
+    let back = World::new(Scenario::from_ron_under(&text, Some(mm_core::economy::REFERENCE)).expect("parse")).expect("world");
     for square in [(3, 3), (3, 4), (3, 5)] {
         assert!(
             back.substrate().blocked()[(square.1 * 32 + square.0) as usize],
@@ -193,7 +193,7 @@ fn rubbing_a_hole_in_an_authored_rectangle_leaves_the_rest_of_it() {
     world.set_barriers(&[(6, 4)], false);
 
     let text = world.scenario().to_ron().expect("render");
-    let back = World::new(Scenario::from_ron(&text).expect("parse")).expect("world");
+    let back = World::new(Scenario::from_ron_under(&text, Some(mm_core::economy::REFERENCE)).expect("parse")).expect("world");
     let blocked = |x: u32, y: u32| back.substrate().blocked()[(y * 32 + x) as usize];
     assert!(!blocked(6, 4), "the hole did not survive the save");
     assert!(
@@ -382,7 +382,7 @@ fn a_slide_built_by_hand_comes_back_the_way_it_was_left() {
     built.seed_inhabitant("sponge.mm", &genome, 2, Placement::At { x: 11, y: 8 });
 
     let text = built.scenario().to_ron().expect("render");
-    let reopened = Scenario::from_ron(&text).expect("parse");
+    let reopened = Scenario::from_ron_under(&text, Some(mm_core::economy::REFERENCE)).expect("parse");
     let mut back = World::new(reopened.clone()).expect("world");
 
     assert!(
@@ -442,7 +442,7 @@ fn founders_go_where_the_placement_says_and_never_into_a_wall() {
             width: 2,
             height: 40,
         }],
-        ..mm_core::Scenario::default()
+        ..mm_core::Scenario::reference()
     };
 
     for place in [
@@ -505,7 +505,7 @@ fn two_rooms_can_hold_two_different_populations() {
             width: 2,
             height: 40,
         }],
-        ..mm_core::Scenario::default()
+        ..mm_core::Scenario::reference()
     })
     .expect("world");
 
@@ -564,7 +564,7 @@ fn a_scatter_is_deterministic() {
             seed: 99,
             width: 32,
             height: 32,
-            ..mm_core::Scenario::default()
+            ..mm_core::Scenario::reference()
         })
         .expect("world");
         world.place_inhabitants(&genome, 10, place);
@@ -581,7 +581,7 @@ fn a_scatter_is_deterministic() {
         seed: 100,
         width: 32,
         height: 32,
-        ..mm_core::Scenario::default()
+        ..mm_core::Scenario::reference()
     })
     .expect("world");
     other.place_inhabitants(&genome, 10, place);
@@ -605,7 +605,7 @@ fn spread_is_unchanged_by_the_placement_rewrite() {
     let mut world = mm_core::World::new(mm_core::Scenario {
         width: 64,
         height: 64,
-        ..mm_core::Scenario::default()
+        ..mm_core::Scenario::reference()
     })
     .expect("world");
     world.place_founders(&genome, 16);
@@ -666,7 +666,7 @@ fn seeding_records_the_arrangement_it_actually_used() {
 
         // And the count recorded is what landed, so reopening gives the slide that was drawn.
         let text = world.scenario().to_ron().expect("render");
-        let back = World::new(Scenario::from_ron(&text).expect("parse")).expect("world");
+        let back = World::new(Scenario::from_ron_under(&text, Some(mm_core::economy::REFERENCE)).expect("parse")).expect("world");
         assert_eq!(back.inhabitants(), world.inhabitants(), "{place:?} drifted");
     }
 }
@@ -825,7 +825,7 @@ fn a_mixed_seeding_reopens_as_the_slide_that_was_drawn() {
     assert_eq!(built.inhabitants().len(), 2, "one entry each");
 
     let text = built.scenario().to_ron().expect("render");
-    let reopened = Scenario::from_ron(&text).expect("parse");
+    let reopened = Scenario::from_ron_under(&text, Some(mm_core::economy::REFERENCE)).expect("parse");
     let mut back = World::new(reopened).expect("world");
     let members: Vec<(&[u8], u32, Placement)> = back
         .inhabitants()

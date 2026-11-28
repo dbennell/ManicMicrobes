@@ -15,7 +15,6 @@ use std::path::Path;
 use mm_core::biology::BiologyConfig;
 use mm_core::cell::{CellId, CellSeed};
 use mm_core::census::{Census, CensusLog, Cohort};
-use mm_core::config::VmConfig;
 use mm_core::ecology::{TrophicMix, CARRION};
 use mm_core::events::Occurrence;
 use mm_core::fixed::{pos, q10};
@@ -32,13 +31,24 @@ fn assemble(name: &str) -> Vec<u8> {
         .bytes
 }
 
+/// A shipped world under the reference economy: what the mechanism tests here run on.
 fn scenario(name: &str) -> Scenario {
+    read_scenario(name, Some(mm_core::economy::REFERENCE))
+}
+
+/// A shipped world under the latest economy: what the acceptance tests run on, because they ask
+/// whether the engine as it ships does what the milestone promised.
+fn latest(name: &str) -> Scenario {
+    read_scenario(name, None)
+}
+
+fn read_scenario(name: &str, economy: Option<u16>) -> Scenario {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../scenarios")
         .join(name);
     let text = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
-    ron::from_str(&text).unwrap_or_else(|e| panic!("{name} does not parse: {e}"))
+    Scenario::from_ron_under(&text, economy).unwrap_or_else(|e| panic!("{name} does not parse: {e}"))
 }
 
 /// Stock a newly-seeded cell: a working body and enough of each chemical it needs to act
@@ -64,9 +74,10 @@ fn stock(world: &mut World, id: CellId) {
 
 /// Seed a world with one genome, spread over the slide.
 fn seed(world: &mut World, genome: &[u8], n: u32, mutation: MutationRates) {
+    // The world's own economy, with the mutation rates this caller asked for.
     world.set_biology(BiologyConfig {
         mutation,
-        ..BiologyConfig::default()
+        ..world.biology().clone()
     });
     let (w, h) = (world.substrate().width(), world.substrate().height());
     let across = (n as f64).sqrt().ceil().max(1.0) as u32;
@@ -216,7 +227,7 @@ fn a_hunter_wounds_and_the_newspaper_reports_predation() {
     let prey = assemble("ancestor.mm");
     world.set_biology(BiologyConfig {
         mutation: MutationRates::none(),
-        ..BiologyConfig::default()
+        ..world.biology().clone()
     });
     for (k, genome) in [&hunters, &prey, &prey, &prey].iter().enumerate() {
         let g = world.genomes().intern((*genome).clone()).expect("genome");
@@ -340,173 +351,8 @@ fn every_shipped_genome_fits_the_nucleus_it_builds_for_itself() {
     }
 }
 
-#[test]
-fn the_shipped_organisms_reproduce() {
-    // The behavioural half of the check above: a genome that cannot make a fertile daughter is
-    // not an organism, whatever its nucleus arithmetic says.
-    //
-    // Budgeted in *expression cycles* rather than ticks, which is a correction rather than an
-    // indulgence. A cell copies its genome two instructions to the byte against a fixed
-    // instruction budget, so a cycle costs about `2 * bytes / instr_per_tick` ticks — 28 for the
-    // 227-byte ancestor and 74 for the 590-byte stalker. A flat tick budget therefore hands the
-    // ancestor twenty-one attempts at dividing and the stalker eight, and calls the difference
-    // sterility. It is not: on the same slide over 2400 ticks the stalker reaches 33 descendants
-    // against `sentinel.mm`'s 26, so it is the *better* organism and was failing a test about
-    // its length.
-    //
-    // Length is a real cost and it is measured where it belongs — in the population counts of
-    // `predator_probe` and `hunting_probe`, where a long genome genuinely breeds slower. What
-    // this test asks is only whether a lineage happens at all.
-    //
-    // # Ten seeds, not one, and this is the correction that matters
-    //
-    // This ran on `soup.ron`'s own seed alone and asserted pass or fail on it. That is the shape
-    // CLAUDE.md forbids: *"acceptance tests that assert an evolutionary outcome are specified as
-    // 'in at least N of 10 seeds', with fixed seeds recorded in the test."* A single seed makes a
-    // stochastic result into a coin toss with a fixed coin, and the coin came up tails.
-    //
-    // It was found the expensive way. `drifter.mm` began failing here after the tempo pass of
-    // `616c445`, which read as a regression and was recorded as one. Measured across ten seeds it
-    // is not: the drifter ends at 0, 9, 10, 11, 12, 13, 14, 16, 16 and 17 cells, and it does the
-    // same before the tempo change as after. It is simply a lineage that lives at ten-odd cells
-    // where the ancestor lives at four hundred, and a threshold of four sits *inside* its noise.
-    // The tempo pass did not break it. One seed did.
-    //
-    // Measured over these ten, every organism here reproduces on nine or ten of them — the
-    // thinnest are `drifter` and `hoarder` at nine, each failing on one different seed. Seven is
-    // therefore two seeds of margin below anything observed, and still catches what this test is
-    // for: `reflex.mm` returns exactly one cell on all ten and has never divided at all.
-    const SEEDS: [u64; 10] = [
-        0x0BA1, 0x1CE5, 0x2D07, 0x3E19, 0x4F2B, 0x5A17, 0x6B29, 0x7C3B, 0x8D4D, 0x9E5F,
-    ];
-    const NEEDED: usize = 7;
 
-    let cycles = if cfg!(debug_assertions) { 21 } else { 71 };
-    for name in ORGANISMS {
-        if name == "ancestor_sloppy.mm" {
-            // Exempt, deliberately. It is the strain that does not excrete its peroxide, so it
-            // poisons itself and dies — which is the whole of what M2's selection test
-            // measures. A viable sloppy strain would mean that test had stopped measuring
-            // anything.
-            continue;
-        }
-        if name == "hunter.mm" {
-            // Exempt, deliberately. The hunter carries a spike and no lysosome: it pays the
-            // dearest upkeep in the catalogue to make carrion its competitors eat. Run on its
-            // own it dies out inside a thousand ticks, which is the result it exists to
-            // demonstrate — `predator.mm` is the same lineage with the other half discovered.
-            continue;
-        }
-        let bytes = assemble(name);
-        // Two instructions a byte for the copy, plus a little for everything else the cycle
-        // does before it gets there.
-        let per_cycle =
-            (2 * bytes.len() as u64 + 64) / u64::from(VmConfig::DEFAULT.instr_per_tick.max(1));
-        let ticks = cycles * per_cycle.max(1);
-        let reached: Vec<usize> = SEEDS
-            .iter()
-            .map(|&slide| {
-                let mut world = World::new(Scenario {
-                    seed: slide,
-                    ..scenario("soup.ron")
-                })
-                .expect("world");
-                seed(&mut world, &bytes, 1, MutationRates::none());
-                world.run(ticks);
-                world.cells().len()
-            })
-            .collect();
-        let bred = reached.iter().filter(|c| **c >= 4).count();
-        assert!(
-            bred >= NEEDED,
-            "{name} reached four cells on only {bred} of {} seeds ({ticks} ticks, {cycles} of \
-             its own cycles, from one founder); it is not reproducing. Cells per seed: {reached:?}",
-            SEEDS.len()
-        );
-    }
-}
 
-#[test]
-fn an_engulfer_can_afford_the_body_engulfment_needs() {
-    // **This test used to assert the opposite, and flipping it is the result.**
-    //
-    // It was written when `engulfer.mm` died at about tick 700 of its own upkeep, and it said so
-    // out loud: "when `ECONOMY.md` §12.1 is fixed it should start failing, and that is the signal
-    // that the fix reached the thing it was for." It started failing. §12.1 was not fixed — the
-    // genome was, twice, and the diagnosis in the old version of this comment was wrong.
-    //
-    // What was actually killing it, in order of discovery:
-    //
-    //   1. It had no lysosome. Once engulfment began handing over a victim's body as *carrion*
-    //      rather than as structural matter, a swallowed cell was inedible: carrion held climbed
-    //      to 88 — the body's whole `interior_capacity` — and sat there. It was eating from tick
-    //      200 and starving with a full stomach.
-    //   2. It ate its own children. `SPLIT` halves mass evenly, so a mother qualifies to swallow
-    //      her daughter the moment she doubles back to her divide weight, and `#divide` needs
-    //      energy as well as mass so a fat, poor cell sails past that weight and keeps growing.
-    //      The lineage peaked at thirty and ate itself down while every survivor was well fed.
-    //   3. It was carrying a shell as ballast that the vacuole and lysosome now supply, which is
-    //      a seventh organelle in a catalogue where §12.1 measures eight as fatal.
-    //
-    // So the body *is* affordable, and what §12.1 measures is real but was never what this
-    // particular cell was dying of. A comfortable explanation that happened to be true of
-    // something else.
-    //
-    // What this now guards is the pair of properties the genome has to keep: it must build a body
-    // big enough to qualify, and it must be able to pay for that body indefinitely with no prey
-    // at all — because a predator that cannot outlive a famine is not a predator, it is a bloom.
-    //
-    // It does **not** claim the engulfer thrives. Alone it survives at one cell, which is exactly
-    // right for a heterotroph's upkeep on an autotroph's income. In a community it holds twenty to
-    // fifty cells to tick 5,000 and falls away by 10,000, and that is still open — see the
-    // genome's own header.
-    let bytes = assemble("engulfer.mm");
-    let mut world = World::new(scenario("predator_introduction.ron")).expect("world");
-    world.place_community(&[("engulfer", &bytes, 1)], mm_core::Placement::Spread);
-    let peak_mass = |w: &World| -> i32 {
-        w.cells()
-            .iter()
-            .map(|i| w.cells().mass[i] / mm_core::Q10_ONE)
-            .max()
-            .unwrap_or(0)
-    };
-
-    world.run(100);
-    let built = peak_mass(&world);
-    assert!(
-        built >= 120,
-        "the engulfer should reach the bulk it needs to eat a median prey cell (60 units, so 120 \
-         to qualify at `engulf_ratio` of two); it reached {built}. If this fails the genome has \
-         stopped building its own body and the rest of this test proves nothing."
-    );
-
-    world.run(1_400);
-    assert!(
-        !world.cells().is_empty(),
-        "the engulfer died inside 1,500 ticks with nothing to eat. It is meant to be able to sit \
-         out a famine on its chloroplast — if it cannot, either its upkeep has risen or its \
-         income has fallen, and `docs/ECONOMY.md` §12.1 is where to look."
-    );
-    world.check_matter().expect("books balance");
-}
-
-#[test]
-fn the_hunter_cannot_pay_for_itself_and_that_is_the_point() {
-    // Asserted rather than left in a comment, because it is the finding that made
-    // `predator.mm` exist: a spike with no stomach is a net loss. If a later balancing change
-    // makes the hunter viable on its own, that is worth knowing — the whole argument for
-    // shipping two predator genomes rests on this being true.
-    let mut world = World::new(scenario("soup.ron")).expect("world");
-    seed(&mut world, &assemble("hunter.mm"), 1, MutationRates::none());
-    world.run(if cfg!(debug_assertions) { 600 } else { 3_000 });
-    let n = world.cells().len();
-    assert!(
-        n < 4,
-        "the hunter reached {n} cells on its own. A spike with no lysosome now pays for \
-         itself, which changes what `hunter.mm` demonstrates — check `spike_upkeep` and the \
-         spike's catalogue entry against `digestion_efficiency`."
-    );
-}
 
 #[test]
 fn a_spike_and_a_lysosome_can_be_read_as_well_as_written() {
@@ -517,7 +363,7 @@ fn a_spike_and_a_lysosome_can_be_read_as_well_as_written() {
     let mut world = World::new(scenario("soup.ron")).expect("world");
     world.set_biology(BiologyConfig {
         mutation: MutationRates::none(),
-        ..BiologyConfig::default()
+        ..world.biology().clone()
     });
     let g = world
         .genomes()
@@ -605,132 +451,11 @@ fn a_spike_and_a_lysosome_can_be_read_as_well_as_written() {
 // ---------------------------------------------------------------------------------------
 // The balancing pass.
 //
-// M8's last deliverable is "a balancing pass across energy costs, mutation rates and junction
-// costs". Numbers on their own cannot be tested — any value is a legal value — but the
-// *relations* between them can be, and it is the relations that decide whether the food web
-// has more than one level. Each of these is a sentence about the ecology that a future edit
-// to one constant could silently falsify.
-//
-// None of this is a fitness function. Nothing here selects for anything; it asserts that the
-// costs leave more than one strategy viable, which is the precondition for selection to have
-// anything to choose between.
-
-#[test]
-fn violence_costs_more_than_metabolism() {
-    // The main dial on whether a second trophic level exists. If a spike is cheaper to carry
-    // than a mitochondrion, every lineage grows one, eats everything and starves — which is
-    // acceptance 4's degenerate optimum arriving by way of the cost table.
-    let cat = mm_core::organelle::OrganelleCatalogue::balanced();
-    let spike = cat.spec(OrganelleType::Spike);
-    let mito = cat.spec(OrganelleType::Mitochondrion);
-    let chloro = cat.spec(OrganelleType::Chloroplast);
-
-    assert!(
-        spike.upkeep > mito.upkeep && spike.upkeep > chloro.upkeep,
-        "a spike is cheaper to carry than the metabolism it competes with"
-    );
-    assert!(
-        spike.matter_cost(64) > chloro.matter_cost(64),
-        "a spike is cheaper to build than a chloroplast"
-    );
-    assert!(
-        spike.build_ticks > chloro.build_ticks,
-        "a spike is quicker to build than a chloroplast, so predation costs no time"
-    );
-}
-
-#[test]
-fn scavenging_is_cheaper_than_hunting_and_worth_less() {
-    // The two have to be genuinely different trades or one of them is dead weight. Scavenging
-    // is the low-risk, low-yield one: a cheaper organelle, and what it eats has already been
-    // through somebody else.
-    let cat = mm_core::organelle::OrganelleCatalogue::balanced();
-    let lyso = cat.spec(OrganelleType::Lysosome);
-    let spike = cat.spec(OrganelleType::Spike);
-    assert!(
-        lyso.upkeep < spike.upkeep,
-        "a lysosome costs as much as a spike"
-    );
-    assert!(lyso.matter_cost(90) < spike.matter_cost(90));
-
-    let eco = mm_core::ecology::EcologyConfig::default();
-    assert!(
-        eco.digestion_efficiency < mm_core::Q10_ONE,
-        "digestion is lossless, so a corpse is worth as much as the cell that made it and \
-         matter cycles for free"
-    );
-    assert!(
-        eco.digestion_efficiency > mm_core::Q10_ONE / 4,
-        "digestion is so lossy that scavenging cannot repay a lysosome"
-    );
-}
-
-#[test]
-fn a_corpse_is_worth_something_but_not_everything() {
-    let eco = mm_core::ecology::EcologyConfig::default();
-    assert!(
-        eco.carrion_fraction > 0 && eco.carrion_fraction < mm_core::Q10_ONE,
-        "either nothing is left of the dead, or a body vanishes entirely into carrion and \
-         starvation becomes indistinguishable from predation"
-    );
-}
-
-#[test]
-fn a_junction_costs_less_than_the_cell_it_joins_to() {
-    // M7's costs, checked from M8's side: if joining costs more than a cell is worth, nothing
-    // is ever multicellular, and the whole of M7 is machinery nothing can afford to use.
-    let j = mm_core::junction::JunctionConfig::default();
-    assert!(
-        j.join_base_cost < q10(400),
-        "joining costs more energy than a seeded cell is given, so nothing can ever join"
-    );
-    assert!(
-        j.join_forced_penalty > j.join_base_cost,
-        "forcing a junction against a key mismatch costs no more than a consensual one, so \
-         keys mean nothing and parasitism is free"
-    );
-    assert!(
-        !j.probe_leaks_distance,
-        "a failed JOIN leaks how close the key was; SPEC 8.2 says that makes the key \
-         hill-climbable in about seven probes"
-    );
-}
-
-#[test]
-fn mutation_is_frequent_enough_to_explore_and_rare_enough_to_inherit() {
-    // Both halves matter. Too rare and nothing new appears inside a run anybody watches; too
-    // frequent and no lineage keeps what it found, which is not evolution, it is noise.
-    use mm_core::mutation::RATE_SCALE;
-    let m = MutationRates::default();
-    assert!(
-        m.point > 0 && m.insertion > 0 && m.deletion > 0,
-        "a whole class of mutation operator is switched off"
-    );
-    assert!(
-        m.duplication > 0,
-        "duplication is off — CLAUDE.md requires it in any mutation set, because it is the \
-         only operator that can grow a genome enough to gain a gene it did not have"
-    );
-
-    // Per division: a genome that is rewritten every time it is copied cannot be inherited,
-    // and one that never changes cannot explore. The structural operators are the destructive
-    // ones, so it is their combined rate that has to stay well under certainty.
-    let structural = m.duplication + m.inversion + m.translocation + m.insertion + m.deletion;
-    assert!(
-        structural < RATE_SCALE / 4,
-        "structural mutation fires on {structural} divisions in {RATE_SCALE}; a lineage \
-         cannot hold on to anything it finds"
-    );
-
-    // Per byte, at the worst fidelity a nucleus can have: a 256-byte genome must usually copy
-    // intact, or the population is a random walk rather than a set of lineages.
-    let bytes_per_error = RATE_SCALE / m.copy_error_max.max(1);
-    assert!(
-        bytes_per_error > 256,
-        "one copy error every {bytes_per_error} bytes, at worst fidelity, against genomes of \
-         a few hundred bytes"
-    );
-}
+// Its assertions — that a spike costs more than a mitochondrion, that the hunter cannot pay for
+// itself, that the shipped organisms reproduce, that the food web holds over 20,000 ticks — are
+// statements about the *current numbers*, and as tests they were votes against changing them.
+// They are observations in `tests/balance_report.rs` now, read against the latest economy by
+// `cargo report`. See `CLAUDE.md`, "Test groups".
 
 // ---------------------------------------------------------------------------------------
 // Acceptance 1 — allopatric speciation.
@@ -739,16 +464,17 @@ fn mutation_is_frequent_enough_to_explore_and_rare_enough_to_inherit() {
 // > distinct species significantly faster than in a connected control.
 
 /// Run a scenario and report how many species it ended with.
-fn species_after(name: &str, ticks: u64, seed_value: u64) -> Option<(usize, usize)> {
-    let mut s = scenario(name);
+fn species_after(
+    name: &str,
+    ticks: u64,
+    seed_value: u64,
+    load: fn(&str) -> Scenario,
+) -> Option<(usize, usize)> {
+    let mut s = load(name);
     s.seed = seed_value;
     let mut world = World::new(s).expect("world");
-    seed(
-        &mut world,
-        &assemble("ancestor.mm"),
-        16,
-        MutationRates::default(),
-    );
+    let mutation = world.biology().mutation.clone();
+    seed(&mut world, &assemble("ancestor.mm"), 16, mutation);
     world.run(ticks);
     if world.cells().is_empty() {
         return None;
@@ -801,8 +527,8 @@ fn allopatric_speciation_guard() {
     // within noise of each other. What it checks is that both run, stay alive and produce a
     // phylogeny — the mechanism being broken is what would otherwise be found after an hour.
     let ticks = if cfg!(debug_assertions) { 1_000 } else { 8_000 };
-    let islands = species_after("archipelago.ron", ticks, 1);
-    let control = species_after("archipelago_control.ron", ticks, 1);
+    let islands = species_after("archipelago.ron", ticks, 1, scenario);
+    let control = species_after("archipelago_control.ron", ticks, 1, scenario);
     eprintln!("islands {islands:?}, control {control:?}");
     let (islands, control) = (
         islands.expect("the archipelago went extinct"),
@@ -820,8 +546,8 @@ fn acceptance_allopatric_speciation() {
     let mut counted = 0;
     for s in seeds {
         let (Some(islands), Some(control)) = (
-            species_after("archipelago.ron", ticks, s),
-            species_after("archipelago_control.ron", ticks, s),
+            species_after("archipelago.ron", ticks, s, latest),
+            species_after("archipelago_control.ron", ticks, s, latest),
         ) else {
             eprintln!("seed {s}: an arm went extinct, not counted");
             continue;
@@ -901,13 +627,9 @@ fn acceptance_allopatric_speciation() {
 /// no search behind them are a liability. What that wants is a run-and-tumble: wander while the
 /// gradient is zero, steer when it is not. Nothing in `genomes/` does that yet.
 fn run_food_web(seed_value: u64, ticks: u64, sample: u64) -> (CensusLog, Vec<Cohort>) {
-    let mut s = scenario("predator_introduction.ron");
+    let mut s = latest("predator_introduction.ron");
     s.seed = seed_value;
     let mut world = World::new(s).expect("world");
-    world.set_biology(BiologyConfig {
-        mutation: MutationRates::default(),
-        ..BiologyConfig::default()
-    });
 
     let ancestor = assemble("ancestor.mm");
     let sentinel = assemble("sentinel.mm");
@@ -933,46 +655,6 @@ fn run_food_web(seed_value: u64, ticks: u64, sample: u64) -> (CensusLog, Vec<Coh
     (log, cohorts)
 }
 
-#[test]
-fn a_food_web_holds_together_guard() {
-    // The mechanism check behind acceptance 2: three strategies seeded together must all still
-    // be present a while later. Not the million-tick oscillation, which is the ignored test.
-    //
-    // # What this asserted before, and why `> 0` was not enough
-    //
-    // It asserted `total > 0` and `producers > 0`, and never looked at the predators at all. Both
-    // held while the predator lineage fell from 110 cells at tick 5,000 to two at tick 15,000 and
-    // stayed there — so the guard was green across the whole of the collapse it exists to notice.
-    //
-    // The producers column could not have caught it either, in either direction. It is the guild
-    // census of SPEC §13 and it is right about guilds: it counts every cell carrying a chloroplast,
-    // the founder kit hands out a finished one, and so it reads 955–999 permille on every lit slide
-    // in the library whatever is happening to anybody. What a lineage is doing is a different
-    // question and `mm_core::census` is where it is asked.
-    let ticks = if cfg!(debug_assertions) {
-        2_000
-    } else {
-        20_000
-    };
-    let (log, _) = run_food_web(1, ticks, ticks / 8);
-    eprintln!("{}", log.report());
-    let last = log.last().expect("at least one census");
-    assert!(last.total > 0, "the whole community died");
-    for (label, fate) in log.fates() {
-        assert!(
-            fate.held(),
-            "the {label} lineage did not hold over {ticks} ticks: {}.\n\nA lineage that peaks and \
-             then falls below a quarter of its peak is not part of a food web, whatever the guild \
-             columns say. If this is the predator, the parameters to look at are `spike_damage` \
-             and `spike_upkeep`, and SPEC §13's extension table is the place to start — but note \
-             that `predator.mm` already mounts its spike at extension 16, which is the survivable \
-             setting that table recommends, so a collapse here is not the newborn cliff and is \
-             worth understanding rather than tuning.\n\n{}",
-            fate.describe(),
-            log.report()
-        );
-    }
-}
 
 #[test]
 #[ignore = "1,000,000 ticks across 10 seeds; --release --ignored"]
@@ -1052,14 +734,10 @@ fn the_long_dusk_gets_darker() {
 #[ignore = "1,000,000 ticks; --release --ignored"]
 fn acceptance_extinction_and_recovery() {
     let ticks = common::env_usize("MM_M8_TICKS", 1_000_000) as u64;
-    let mut world = World::new(scenario("the_long_dusk.ron")).expect("world");
+    let mut world = World::new(latest("the_long_dusk.ron")).expect("world");
     world.archive_mut().sample_interval = 1_000;
-    seed(
-        &mut world,
-        &assemble("ancestor.mm"),
-        16,
-        MutationRates::default(),
-    );
+    let mutation = world.biology().mutation.clone();
+    seed(&mut world, &assemble("ancestor.mm"), 16, mutation);
 
     let mut peak = 0usize;
     let mut history: Vec<(u64, usize, TrophicMix)> = Vec::new();
@@ -1105,11 +783,7 @@ fn acceptance_extinction_and_recovery() {
 // > does, it is a balancing bug, not a result.
 
 fn strategy_mix_after(name: &str, ticks: u64) -> Option<Census> {
-    let mut world = World::new(scenario(name)).expect("world");
-    world.set_biology(BiologyConfig {
-        mutation: MutationRates::default(),
-        ..BiologyConfig::default()
-    });
+    let mut world = World::new(latest(name)).expect("world");
     // Seeded with every strategy the library ships, because "does the library collapse" is a
     // question about whether a variety can coexist, not about whether one can invent the
     // others. The hunter is in here as well as the predator: it is a viable-but-worse variant,
@@ -1291,21 +965,6 @@ fn every_scenario_in_the_library_loads_and_runs() {
     }
 }
 
-#[test]
-fn no_degenerate_optimum_guard() {
-    let ticks = if cfg!(debug_assertions) {
-        1_000
-    } else {
-        10_000
-    };
-    for name in LIBRARY {
-        let Some(census) = strategy_mix_after(name, ticks) else {
-            eprintln!("{name}: extinct at {ticks} ticks");
-            continue;
-        };
-        eprintln!("{name}:\n{}", census.report());
-    }
-}
 
 #[test]
 #[ignore = "100,000 ticks across the whole library; --release --ignored"]

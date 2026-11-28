@@ -491,7 +491,15 @@ fn a_scenario_that_names_a_ruleset_is_changed_by_it() {
             continue;
         }
         checked += 1;
-        let plain = mm_core::Scenario::from_ron(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
+        // Compared under the reference economy rather than the latest: whether a ruleset differs
+        // from the *defaults* depends on what the defaults are, and a ruleset that a later economy
+        // adopted wholesale would read here as a loader that skipped it. Under a fixed economy the
+        // only thing that can make these equal is the loader.
+        let resolved = library
+            .load_scenario_under(&text, mm_core::economy::REFERENCE)
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
+        let plain = mm_core::Scenario::from_ron_under(&text, Some(mm_core::economy::REFERENCE))
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
         assert_ne!(
             plain.biology, resolved.biology,
             "{name} names ruleset `{}`, and resolving it changes nothing — so either the ruleset \
@@ -504,5 +512,245 @@ fn a_scenario_that_names_a_ruleset_is_changed_by_it() {
         checked > 0,
         "no shipped scenario names a ruleset, so this guard is not guarding anything. \
          If that is deliberate, delete it."
+    );
+}
+
+// ---------------------------------------------------------------------------------------
+// The test groups. `CLAUDE.md`, "Test groups", is the account; this is what holds it in place.
+//
+// * **Foundations** are the invariants no economy may break — totality, conservation,
+//   determinism, round-trip, the layer rules. They run against the *latest* economy, so a
+//   rebalance that breaks one is caught. Permanent CI.
+// * **Mechanisms** assert that a mechanism does what it says, under `economy::REFERENCE`, so they
+//   cannot vote on what the defaults are. Permanent CI; the four slow ones run before a commit.
+// * **Reports** observe what the latest economy does. Every test in one is `#[ignore]`d: they are
+//   read, not gated. `cargo report`, nightly.
+//
+// The goals — the milestone acceptance tests that ask whether evolution does what it was built
+// for — are `#[ignore]`d `acceptance_*` tests inside the mechanism files and `tests/goals.rs`,
+// and run nightly by `cargo goals` against the latest economy.
+
+const FOUNDATIONS: &[&str] = &[
+    "determinism",
+    "hard_rules",
+    "vm_semantics",
+    "saturation",
+    "degenerate_encoding",
+    "totality_fuzz",
+    "m1_substrate",
+    "economy",
+];
+
+/// Mechanism files too slow for every push: they simulate populations over many thousands of
+/// ticks. `cargo slow`.
+const SLOW_MECHANISMS: &[&str] = &["m2_life", "m3_chemotaxis", "m5_phylogeny", "m8_ecology"];
+
+const REPORTS: &[&str] = &[
+    "armed_price",
+    "balance_report",
+    "catabolism_cost",
+    "dark_living",
+    "economy_probe",
+    "introduction_probe",
+    "invasion_probe",
+    "lean_predator",
+    "lean_slide",
+    "mineral_limit",
+    "motility_probe",
+    "nitrogen_band",
+    "open_water",
+    "outcrop_world",
+    "phosphorus_governor",
+    "predator_prey",
+    "predator_probe",
+    "regime_matrix",
+    "size_tradeoff",
+    "sleeper_probe",
+    "sporadic_meals",
+    "stalker_gain",
+    "stalker_probe",
+    "stiffness_probe",
+    "storage_binds",
+    "tick_cost",
+    "transport_probe",
+    "turnover_probe",
+    "why_cells_shrink",
+    "why_the_tank_pays",
+    "why_they_sit_still",
+    "wound_feeds",
+];
+
+fn test_files(dir: &Path) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = std::fs::read_dir(dir)
+        .expect("tests/")
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "rs"))
+        .map(|p| {
+            let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string();
+            (stem, std::fs::read_to_string(&p).expect("read"))
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+/// `(tests, ignored)` in a test file, counting an `#[ignore]` only when it is one of the
+/// attributes stacked on a `#[test]`.
+fn count_ignored(text: &str) -> (usize, usize) {
+    let lines: Vec<&str> = text.lines().collect();
+    let (mut tests, mut ignored) = (0, 0);
+    for (i, line) in lines.iter().enumerate() {
+        if line.trim() != "#[test]" {
+            continue;
+        }
+        tests += 1;
+        for next in &lines[i + 1..] {
+            let t = next.trim_start();
+            if t.starts_with("#[ignore") {
+                ignored += 1;
+                break;
+            }
+            if !t.starts_with("#[") {
+                break;
+            }
+        }
+    }
+    (tests, ignored)
+}
+
+/// The `--test` targets an alias in `.cargo/config.toml` names.
+fn alias_targets(alias: &str) -> Vec<String> {
+    let config = std::fs::read_to_string(workspace_root().join(".cargo/config.toml")).expect("config");
+    let start = config
+        .find(&format!("\n{alias} = ["))
+        .unwrap_or_else(|| panic!("no `{alias}` alias in .cargo/config.toml"));
+    let body = &config[start..];
+    let body = &body[..body.find(']').unwrap_or(body.len())];
+    let words: Vec<&str> = body.split('"').skip(1).step_by(2).collect();
+    words
+        .windows(2)
+        .filter(|w| w[0] == "--test")
+        .map(|w| w[1].to_string())
+        .collect()
+}
+
+#[test]
+fn every_test_file_is_in_exactly_one_group_and_obeys_it() {
+    let files = test_files(&crate_root().join("tests"));
+    let names: Vec<&str> = files.iter().map(|(n, _)| n.as_str()).collect();
+    for listed in FOUNDATIONS.iter().chain(SLOW_MECHANISMS).chain(REPORTS) {
+        assert!(names.contains(listed), "{listed} is listed in a test group and does not exist");
+    }
+    for (name, text) in &files {
+        let (tests, ignored) = count_ignored(text);
+        if REPORTS.contains(&name.as_str()) {
+            assert_eq!(
+                tests, ignored,
+                "tests/{name}.rs is a report, and {} of its {tests} tests are not #[ignore]d. A \
+                 report observes the latest economy and is read, not gated — if a test in it must \
+                 hold whatever the numbers, it is a mechanism or a foundation and belongs in a file \
+                 of that group",
+                tests - ignored
+            );
+        } else if !FOUNDATIONS.contains(&name.as_str()) && tests > 0 {
+            assert!(
+                tests > ignored,
+                "tests/{name}.rs ignores every test it has, which makes it a report: add it to \
+                 REPORTS in tests/hard_rules.rs"
+            );
+        }
+    }
+
+    // And the aliases run what the lists say.
+    let mut foundations = alias_targets("foundations");
+    foundations.sort();
+    let mut want: Vec<String> = FOUNDATIONS.iter().map(|s| (*s).to_string()).collect();
+    want.push("roundtrip".to_string()); // mm-asm's
+    want.sort();
+    assert_eq!(foundations, want, "the `foundations` alias and FOUNDATIONS disagree");
+
+    let mut fast = alias_targets("fast");
+    fast.sort();
+    let mut want: Vec<String> = names
+        .iter()
+        .filter(|n| !SLOW_MECHANISMS.contains(n) && !REPORTS.contains(n))
+        .map(|s| (*s).to_string())
+        .collect();
+    want.push("roundtrip".to_string());
+    want.sort();
+    assert_eq!(
+        fast, want,
+        "the `fast` alias (every push) must run every foundation and every mechanism file but the \
+         slow ones; a test file that is in no alias is a test nobody runs"
+    );
+
+    let mut slow = alias_targets("slow");
+    slow.sort();
+    let mut want: Vec<String> = SLOW_MECHANISMS.iter().map(|s| (*s).to_string()).collect();
+    want.sort();
+    assert_eq!(slow, want, "the `slow` alias and SLOW_MECHANISMS disagree");
+}
+
+/// Whether `code` names `what` as a whole path — `MatchRules::default()` is not `Rules::default()`.
+fn mentions(code: &str, what: &str) -> bool {
+    code.match_indices(what).any(|(at, _)| {
+        what.starts_with('.')
+            || !code[..at]
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_alphanumeric() || c == '_')
+    })
+}
+
+/// A mechanism test builds its world from `economy::REFERENCE`, never from the defaults.
+///
+/// The defaults are the latest economy, and the latest economy is meant to move. A mechanism test
+/// that reads them is a vote against moving them: it passes on the numbers it was written on and
+/// fails on the next ones, and the cheapest way to land a rebalance becomes landing it switched
+/// off. That is how sixteen mechanisms shipped at zero. `CLAUDE.md`, "Test groups".
+#[test]
+fn a_mechanism_test_names_the_economy_it_measures() {
+    const DEFAULTS: &[&str] = &[
+        "Scenario::default()",
+        "BiologyConfig::default()",
+        "MetabolicRates::default()",
+        "EcologyConfig::default()",
+        "OrganelleCatalogue::balanced()",
+        "OrganelleCatalogue::default()",
+        "JunctionConfig::default()",
+        "MutationRates::default()",
+        "Rules::default()",
+        ".load_scenario(",
+    ];
+    let mut offenders = Vec::new();
+    let dirs = [crate_root().join("tests"), workspace_root().join("crates/mm-app/tests")];
+    for dir in dirs {
+        for (name, text) in test_files(&dir) {
+            if FOUNDATIONS.contains(&name.as_str()) || REPORTS.contains(&name.as_str()) {
+                continue;
+            }
+            // A file every test of which is ignored is a probe: a report by another name.
+            let (tests, ignored) = count_ignored(&text);
+            if tests == ignored {
+                continue;
+            }
+            for (n, line) in text.lines().enumerate() {
+                let code = line.split("//").next().unwrap_or("");
+                let raw_read = mentions(code, "Scenario::from_ron(") && !code.contains("to_ron");
+                if DEFAULTS.iter().any(|d| mentions(code, d)) || raw_read {
+                    offenders.push(format!("{}/{name}.rs:{}: {}", dir.display(), n + 1, line.trim()));
+                }
+            }
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "these mechanism tests build from the latest economy rather than the reference one. Use \
+         `Scenario::reference()`, `BiologyConfig::reference()` and friends, \
+         `Scenario::from_ron_under(text, Some(economy::REFERENCE))` or \
+         `load_scenario_under(text, economy::REFERENCE)` — or, if the test really is about the \
+         latest numbers, it is a report:\n{}",
+        offenders.join("\n")
     );
 }

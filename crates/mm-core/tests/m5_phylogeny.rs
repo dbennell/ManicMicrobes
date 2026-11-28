@@ -65,7 +65,7 @@ fn petri(seed: u64, size: u32) -> Scenario {
                 per_square: (q10(400)) / 53,
             },
         ],
-        ..Scenario::default()
+        ..Scenario::reference()
     }
 }
 
@@ -73,8 +73,8 @@ fn living_world(seed: u64, size: u32, founders: u32, genome_file: &str) -> World
     let bytes = assemble(genome_file);
     let mut world = World::new(petri(seed, size)).expect("world");
     world.set_biology(BiologyConfig {
-        mutation: MutationRates::default(),
-        ..BiologyConfig::default()
+        mutation: MutationRates::reference(),
+        ..BiologyConfig::reference()
     });
     let span = size / (founders.max(1) as f64).sqrt().ceil() as u32;
     for k in 0..founders {
@@ -416,7 +416,7 @@ fn acceptance_a_detector_fires_when_the_event_happens_and_not_before() {
     let mut world = living_world(5, 48, 4, "ancestor.mm");
     world.set_biology(BiologyConfig {
         mutation: MutationRates::none(),
-        ..BiologyConfig::default()
+        ..BiologyConfig::reference()
     });
 
     // The archive samples on an interval, so "within 100 ticks" requires the detector to be

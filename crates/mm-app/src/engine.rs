@@ -669,7 +669,7 @@ mod tests {
                 chemical: 11,
                 per_square: mm_core::fixed::q10(80),
             }],
-            ..Scenario::default()
+            ..Scenario::reference()
         }
     }
 

@@ -37,12 +37,12 @@ fn night() -> World {
         width: 16,
         height: 16,
         light: LightRegime::Uniform { intensity: 0 },
-        ..Scenario::default()
+        ..Scenario::reference()
     })
     .expect("world");
     world.set_biology(BiologyConfig {
         mutation: MutationRates::none(),
-        ..BiologyConfig::default()
+        ..BiologyConfig::reference()
     });
     world
 }

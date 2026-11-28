@@ -37,7 +37,8 @@ fn scenario(name: &str) -> Scenario {
         .join(name);
     let text = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
-    ron::from_str(&text).unwrap_or_else(|e| panic!("{name} does not parse: {e}"))
+    mm_core::Scenario::from_ron_under(&text, Some(mm_core::economy::REFERENCE))
+        .unwrap_or_else(|e| panic!("{name} does not parse: {e}"))
 }
 
 /// A small, well-lit slide with a mixed community on it, seeded through the one path.
@@ -51,7 +52,7 @@ fn community(seed: u64, mutation: MutationRates) -> (World, Vec<Cohort>) {
     .expect("world");
     world.set_biology(BiologyConfig {
         mutation,
-        ..BiologyConfig::default()
+        ..BiologyConfig::reference()
     });
     let ancestor = assemble("ancestor.mm");
     let scavenger = assemble("scavenger.mm");
@@ -136,7 +137,7 @@ fn the_same_genome_twice_is_one_root_and_says_so() {
 fn every_living_cell_is_attributed_for_the_whole_run() {
     // The load-bearing property. Mutation on, so genomes drift, species fork, and the archive
     // grows underneath the attribution.
-    let (mut world, cohorts) = community(3, MutationRates::default());
+    let (mut world, cohorts) = community(3, MutationRates::reference());
     let mut log = CensusLog::new();
     let step = if cfg!(debug_assertions) { 200 } else { 1_000 };
     for _ in 0..10 {
@@ -170,7 +171,7 @@ fn the_per_cohort_guilds_sum_to_the_global_guild_census() {
     // The per-lineage mix is the same reading as `TrophicMix::of`, partitioned. If the two
     // disagree, one of them is classifying cells differently and the food-web numbers would
     // depend on which was consulted.
-    let (mut world, cohorts) = community(5, MutationRates::default());
+    let (mut world, cohorts) = community(5, MutationRates::reference());
     world.run(if cfg!(debug_assertions) { 400 } else { 2_000 });
     let census = world.census(&cohorts);
     let global = TrophicMix::of(world.cells());
@@ -195,7 +196,7 @@ fn a_cell_never_moves_between_cohorts() {
     // census depends on: since a cohort is a root and a species' parent never changes, the cohort
     // a cell belongs to is fixed for its whole life. Checked directly, because the census would
     // still return plausible numbers if it were not.
-    let (mut world, cohorts) = community(11, MutationRates::default());
+    let (mut world, cohorts) = community(11, MutationRates::reference());
     let by_root: BTreeMap<u32, &str> = cohorts.iter().map(|c| (c.root, c.label.as_str())).collect();
     let mut assigned: BTreeMap<u64, &str> = BTreeMap::new();
     let step = if cfg!(debug_assertions) { 100 } else { 500 };

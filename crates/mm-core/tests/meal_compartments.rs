@@ -20,12 +20,12 @@ fn world(tune: impl FnOnce(&mut BiologyConfig)) -> World {
         seed: 5,
         width: 16,
         height: 16,
-        ..Scenario::default()
+        ..Scenario::reference()
     })
     .expect("world");
     let mut biology = BiologyConfig {
         mutation: MutationRates::none(),
-        ..BiologyConfig::default()
+        ..BiologyConfig::reference()
     };
     tune(&mut biology);
     w.set_biology(biology);

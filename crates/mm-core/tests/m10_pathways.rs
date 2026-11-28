@@ -66,7 +66,7 @@ fn petri(seed: u64) -> Scenario {
                 per_square: q10(200),
             },
         ],
-        ..Scenario::default()
+        ..Scenario::reference()
     }
 }
 

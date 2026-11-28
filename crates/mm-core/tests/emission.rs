@@ -61,7 +61,7 @@ fn slide() -> Scenario {
                 per_square: (q10(400)) / 53,
             },
         ],
-        ..Scenario::default()
+        ..Scenario::reference()
     }
 }
 

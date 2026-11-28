@@ -222,7 +222,7 @@ fn petri_with_diffusion(seed: u64, size: u32, diffusion: Option<i32>) -> Scenari
                 per_square: (q10(400)) / 53,
             },
         ],
-        ..Scenario::default()
+        ..Scenario::reference()
     }
 }
 
@@ -331,7 +331,7 @@ fn chain_with_diffusion(
     let mut world = World::new(petri_with_diffusion(seed, 48, diffusion)).expect("world");
     world.set_biology(BiologyConfig {
         mutation: MutationRates::none(),
-        ..BiologyConfig::default()
+        ..BiologyConfig::reference()
     });
     let mid = 24;
     let at = [
@@ -486,7 +486,7 @@ fn a_genome_cannot_tell_whether_it_is_wired() {
     let mut world = World::new(petri(3, 32)).expect("world");
     world.set_biology(BiologyConfig {
         mutation: MutationRates::none(),
-        ..BiologyConfig::default()
+        ..BiologyConfig::reference()
     });
     let a = place(&mut world, &bytes, 16, 16);
     let b = place(&mut world, &bytes, 16 + SPACING, 16);
@@ -576,7 +576,7 @@ fn the_synapse_moves_matter_exactly() {
     let mut world = World::new(petri_with_diffusion(3, 32, Some(0))).expect("world");
     world.set_biology(BiologyConfig {
         mutation: MutationRates::none(),
-        ..BiologyConfig::default()
+        ..BiologyConfig::reference()
     });
     let a = place(&mut world, &bytes, 16, 16);
     let b = place(&mut world, &bytes, 17, 16);
@@ -628,7 +628,7 @@ fn an_undivided_cell_dies_of_turgor() {
         let mut world = World::new(petri(7, 48)).expect("world");
         world.set_biology(BiologyConfig {
             mutation: MutationRates::none(),
-            ..BiologyConfig::default()
+            ..BiologyConfig::reference()
         });
         let id = place(&mut world, &bytes, 24, 24);
         println!("\nTURGOR {name}");
@@ -777,7 +777,7 @@ fn whether_the_genome_can_wire_itself() {
         let mut world = World::new(petri_with_diffusion(7, 48, Some(0))).expect("world");
         world.set_biology(BiologyConfig {
             mutation: MutationRates::none(),
-            ..BiologyConfig::default()
+            ..BiologyConfig::reference()
         });
         let ids: Vec<CellId> = (0..3)
             .map(|k| place(&mut world, &bytes, 24 + k * spacing, 24))
@@ -848,7 +848,7 @@ fn a_cell_can_feel_further_than_it_can_join() {
     let mut world = World::new(petri_with_diffusion(7, 48, Some(0))).expect("world");
     world.set_biology(BiologyConfig {
         mutation: MutationRates::none(),
-        ..BiologyConfig::default()
+        ..BiologyConfig::reference()
     });
     let ids: Vec<CellId> = (0..3).map(|k| place(&mut world, &bytes, 24 + k, 24)).collect();
     world.run(900);
@@ -878,7 +878,7 @@ fn a_cell_can_feel_further_than_it_can_join() {
     // exactly on the break threshold before any drift at all.
     println!(
         "\n  soft_max_range is {} squares, absolute. Two tangent cells of radius {} are {} apart.",
-        sq(mm_core::junction::JunctionConfig::default().soft_max_range),
+        sq(mm_core::junction::JunctionConfig::reference().soft_max_range),
         sq(mm_core::fixed::q10_to_pos(mm_core::biology::radius(world.cells(), idx[0]))),
         sq(mm_core::fixed::q10_to_pos(
             mm_core::biology::radius(world.cells(), idx[0]) * 2

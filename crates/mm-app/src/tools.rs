@@ -331,7 +331,7 @@ mod tests {
                     per_square: (q10(400)) / 53,
                 },
             ],
-            ..Scenario::default()
+            ..Scenario::reference()
         }
     }
 
@@ -345,7 +345,7 @@ mod tests {
         let mut world = World::new(petri(size)).expect("world");
         world.set_biology(BiologyConfig {
             mutation: MutationRates::none(),
-            ..BiologyConfig::default()
+            ..BiologyConfig::reference()
         });
         for k in 0..n {
             let genome = world.genomes().intern(bytes.clone()).expect("genome");

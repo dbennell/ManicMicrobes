@@ -35,12 +35,12 @@ fn nine(gravity: i32, current: CurrentField, jitter: i32) -> Slide {
         gravity,
         jitter,
         seeding: vec![],
-        ..Scenario::default()
+        ..Scenario::reference()
     })
     .expect("world");
     let mut biology = BiologyConfig {
         mutation: MutationRates::none(),
-        ..BiologyConfig::default()
+        ..BiologyConfig::reference()
     };
     biology.metabolism.rates.background_damage = 0;
     biology.metabolism.rates.metabolic_floor = 0;

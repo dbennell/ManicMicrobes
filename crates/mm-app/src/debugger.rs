@@ -475,7 +475,7 @@ mod tests {
                     per_square: (q10(400)) / 53,
                 },
             ],
-            ..Scenario::default()
+            ..Scenario::reference()
         }
     }
 
@@ -488,8 +488,8 @@ mod tests {
         let bytes = mm_asm::assemble(&src).expect("assembles").bytes;
         let mut world = World::new(petri()).expect("world");
         world.set_biology(BiologyConfig {
-            mutation: MutationRates::default(),
-            ..BiologyConfig::default()
+            mutation: MutationRates::reference(),
+            ..BiologyConfig::reference()
         });
         for k in 0..6u32 {
             let genome = world.genomes().intern(bytes.clone()).expect("genome");

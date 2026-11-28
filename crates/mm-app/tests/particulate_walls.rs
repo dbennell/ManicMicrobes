@@ -66,7 +66,7 @@ fn sealed_room() -> Slide {
         // No inhabitants. Cells in the room would eat some of what is seeded and shed more of it
         // when they die, which is the slide the bug was seen on and is noise here: what is under
         // test is where a mote may be *drawn*, and that is decided by the fields and the walls.
-        ..Scenario::default()
+        ..Scenario::reference()
     };
     Slide::new(scenario).expect("slide")
 }
@@ -158,7 +158,7 @@ fn a_slide_with_no_walls_keeps_its_particulate() {
             per_square: mm_core::fixed::q10(400),
         }],
         barriers: Vec::new(),
-        ..Scenario::default()
+        ..Scenario::reference()
     };
     let mut slide = Slide::new(scenario).expect("slide");
     slide.world_mut().run(200);
@@ -187,7 +187,7 @@ fn a_wall_one_square_thick_is_not_stepped_over() {
             width: 1,
             height: 16,
         }],
-        ..Scenario::default()
+        ..Scenario::reference()
     };
     let mut slide = Slide::new(scenario).expect("slide");
     let frame = slide.frame();

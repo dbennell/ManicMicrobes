@@ -66,7 +66,7 @@ fn petri(seed: u64, size: u32) -> Scenario {
                 per_square: (q10(400)) / 53,
             },
         ],
-        ..Scenario::default()
+        ..Scenario::reference()
     }
 }
 
@@ -78,7 +78,7 @@ fn still_world(size: u32) -> World {
     let mut world = World::new(petri(1, size)).expect("world");
     world.set_biology(BiologyConfig {
         mutation: MutationRates::none(),
-        ..BiologyConfig::default()
+        ..BiologyConfig::reference()
     });
     world
 }
@@ -237,7 +237,7 @@ fn cost_of_join(joiner_key: u8, target_key: u8) -> i32 {
 
 #[test]
 fn acceptance_a_matching_key_is_cheap_and_a_mismatch_costs_the_penalty() {
-    let config = mm_core::junction::JunctionConfig::default();
+    let config = mm_core::junction::JunctionConfig::reference();
 
     let consensual = cost_of_join(11, 11);
     let forced = cost_of_join(11, 77);
@@ -262,7 +262,7 @@ fn acceptance_a_matching_key_is_cheap_and_a_mismatch_costs_the_penalty() {
 fn a_clonal_colony_assembles_almost_for_free() {
     // SPEC §8.2's first claim: the bootstrap problem for multicellularity dissolves because
     // clonal cells cooperate by default. Eight clones joining costs eight base costs.
-    let config = mm_core::junction::JunctionConfig::default();
+    let config = mm_core::junction::JunctionConfig::reference();
     let mut world = still_world(32);
     let ids: Vec<CellId> = (0..8)
         .map(|k| place(&mut world, 6 + k, 10, 11, &[0x2E; 4]))
@@ -557,7 +557,7 @@ fn acceptance_a_parasite_with_the_right_key_infects_cheaply() {
         infected,
         "the parasite joined but never wrote into its host; INJECT is not reaching"
     );
-    let config = mm_core::junction::JunctionConfig::default();
+    let config = mm_core::junction::JunctionConfig::reference();
     assert!(
         spent < config.join_base_cost * 8,
         "a consensual infection cost {spent}, which is not cheap"
@@ -567,7 +567,7 @@ fn acceptance_a_parasite_with_the_right_key_infects_cheaply() {
 #[test]
 fn acceptance_a_parasite_with_the_wrong_key_pays_the_penalty() {
     let (joined, spent, infected) = infect(33, 99, q10(4_000));
-    let config = mm_core::junction::JunctionConfig::default();
+    let config = mm_core::junction::JunctionConfig::reference();
     eprintln!("wrong key: joined {joined}, spent {spent}, host rewritten {infected}");
     assert!(
         joined,
@@ -602,7 +602,7 @@ fn acceptance_an_under_resourced_parasite_fails() {
 fn a_failed_join_leaks_nothing_about_the_key() {
     // SPEC §8.2's probe semantics. A failed `JOIN` must return one bit, or the key is
     // hill-climbable in about seven probes and parasitism is trivial.
-    let config = mm_core::junction::JunctionConfig::default();
+    let config = mm_core::junction::JunctionConfig::reference();
     assert!(
         !config.probe_leaks_distance,
         "probe_leaks_distance is on by default; the key space is hill-climbable"
@@ -669,8 +669,8 @@ fn acceptance_differentiation_emerges() {
     for seed in seeds {
         let mut world = World::new(petri(seed, 96)).expect("world");
         world.set_biology(BiologyConfig {
-            mutation: MutationRates::default(),
-            ..BiologyConfig::default()
+            mutation: MutationRates::reference(),
+            ..BiologyConfig::reference()
         });
         for k in 0..16u32 {
             let g = world.genomes().intern(bytes.clone()).expect("genome");

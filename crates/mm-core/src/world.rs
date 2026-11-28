@@ -3160,7 +3160,7 @@ mod tests {
                 chemical: 0,
                 per_square: q10(100),
             }],
-            ..Scenario::default()
+            ..Scenario::reference()
         };
         let w = World::new(s).unwrap();
         assert_eq!(w.substrate().chem_at(0, 4, 4), 0);
@@ -3176,7 +3176,7 @@ mod tests {
         let mut w = World::new(Scenario {
             width: 64,
             height: 64,
-            ..Scenario::default()
+            ..Scenario::reference()
         })
         .unwrap();
         // Painted by hand first, so the wash has spikes to clear as well as a level to set.
@@ -3224,7 +3224,7 @@ mod tests {
                 width: 4,
                 height: 2,
             }],
-            ..Scenario::default()
+            ..Scenario::reference()
         })
         .unwrap();
         w.set_uniform_seeding(4, q10(40));
@@ -3253,7 +3253,7 @@ mod tests {
                 chemical: 4,
                 per_square: q10(400),
             }],
-            ..Scenario::default()
+            ..Scenario::reference()
         })
         .unwrap();
         let before: i64 = w.total_matter()[4];
@@ -3307,7 +3307,7 @@ mod tests {
                 y: 16,
                 amount: q10(1_000_000),
             }],
-            ..Scenario::default()
+            ..Scenario::reference()
         };
         let mut w = World::new(s).unwrap();
         // Tick 0 runs the fluid: the interval counts from the start of the run, so the first
@@ -3348,7 +3348,7 @@ mod tests {
                 day: 1024,
                 night: 0,
             },
-            ..Scenario::default()
+            ..Scenario::reference()
         })
         .unwrap();
         let dark = day.substrate().light_at(0, 0);
@@ -3359,7 +3359,7 @@ mod tests {
             width: 8,
             height: 8,
             light: LightRegime::Uniform { intensity: 500 },
-            ..Scenario::default()
+            ..Scenario::reference()
         })
         .unwrap();
         still.run(100);
@@ -3386,7 +3386,7 @@ mod tests {
                 neap: crate::fixed::Q10_ONE,
             },
             fluid_interval: 1,
-            ..Scenario::default()
+            ..Scenario::reference()
         })
         .unwrap();
         // Slack at tick zero, flooding a quarter period in, ebbing the other way at three
@@ -3405,7 +3405,7 @@ mod tests {
             height: 8,
             current: crate::light::CurrentField::Uniform { vx: 100, vy: 0 },
             fluid_interval: 1,
-            ..Scenario::default()
+            ..Scenario::reference()
         })
         .unwrap();
         river.run(100);
@@ -3428,7 +3428,7 @@ mod tests {
                 amount: q10(10_000),
             }],
             impulse_retain: crate::fixed::Q10_ONE / 2,
-            ..Scenario::default()
+            ..Scenario::reference()
         };
         let mut w = World::new(s).unwrap();
         let before = w.substrate().total_chem();
@@ -3457,7 +3457,7 @@ mod tests {
             width: 8,
             height: 8,
             barriers: vec![Barrier::Square { x: 3, y: 3 }],
-            ..Scenario::default()
+            ..Scenario::reference()
         })
         .unwrap();
         w.inject_impulse(3, 3, 500, 500);
@@ -3477,7 +3477,7 @@ mod tests {
                 gap_start: 6,
                 gap_len: 2,
             }],
-            ..Scenario::default()
+            ..Scenario::reference()
         })
         .unwrap();
         for y in 0..16 {

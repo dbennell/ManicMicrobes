@@ -1830,10 +1830,10 @@ mod tests {
         // that has shed everything sheds its costs and lives forever doing nothing. It is
         // meant to be a nudge, not a cull: a bare hull should take a long time to go, and a
         // working cell should not notice it.
-        let rates = MetabolicRates::default();
+        let rates = MetabolicRates::reference();
         assert!(rates.metabolic_floor > 0, "there is no floor at all");
 
-        let catalogue = OrganelleCatalogue::balanced();
+        let catalogue = OrganelleCatalogue::reference();
         let mut bare = [Organelle::empty(); crate::organelle::SLOT_COUNT];
         bare[0] = Organelle::finished(OrganelleType::Membrane, 24);
         let hull_upkeep = catalogue.upkeep(&bare);
@@ -2280,7 +2280,7 @@ mod tests {
 
     #[test]
     fn turgor_rises_with_the_square_of_what_is_held() {
-        let rates = MetabolicRates::default();
+        let rates = MetabolicRates::reference();
         let cap = i64::from(crate::biology::BASE_INTERIOR_CAPACITY);
         let over = |n: i64| turgor_cost(&rates, i64::from(rates.osmotic_threshold) + n * cap);
 
@@ -2343,7 +2343,7 @@ mod tests {
 
     #[test]
     fn turgor_is_absent_when_the_rate_is_zero() {
-        let mut rates = MetabolicRates::default();
+        let mut rates = MetabolicRates::reference();
         rates.osmotic_upkeep = 0;
         assert_eq!(turgor_cost(&rates, i64::from(i32::MAX)), 0);
     }
@@ -2351,7 +2351,7 @@ mod tests {
     /// Nothing a genome can do to its own cytoplasm may overflow the charge.
     #[test]
     fn turgor_is_total() {
-        let mut rates = MetabolicRates::default();
+        let mut rates = MetabolicRates::reference();
         for upkeep in [0, 1, Q10_ONE / 32, Q10_ONE, i32::MAX] {
             for threshold in [
                 i32::MIN,
@@ -2383,7 +2383,7 @@ mod tests {
 
     #[test]
     fn a_cell_below_the_reserve_leaks_nothing() {
-        let rates = MetabolicRates::default();
+        let rates = MetabolicRates::reference();
         assert_eq!(leak_cost(&rates, 0), 0);
         assert_eq!(leak_cost(&rates, rates.energy_reserve), 0);
         assert!(leak_cost(&rates, rates.energy_reserve + q10(1000)) > 0);
@@ -2392,7 +2392,7 @@ mod tests {
     /// The property the whole mechanism rests on: a leak is not a ceiling.
     #[test]
     fn the_leak_can_never_take_more_than_the_surplus() {
-        let mut rates = MetabolicRates::default();
+        let mut rates = MetabolicRates::reference();
         for leak in [1, Q10_ONE / 64, Q10_ONE / 2, Q10_ONE, i32::MAX] {
             for reserve in [i32::MIN, 0, 1, q10(2000), i32::MAX] {
                 rates.energy_leak = leak;
@@ -2453,7 +2453,7 @@ mod tests {
 
     #[test]
     fn the_leak_is_absent_when_the_rate_is_zero() {
-        let mut rates = MetabolicRates::default();
+        let mut rates = MetabolicRates::reference();
         rates.energy_leak = 0;
         assert_eq!(leak_cost(&rates, i32::MAX), 0);
     }
@@ -2529,18 +2529,20 @@ mod tests {
     }
 
     #[test]
-    fn shading_is_off_until_it_is_asked_for_and_never_brightens() {
-        // The property that lets this ship with the mechanism present and every existing
-        // measurement unchanged: at the default rate a cell in a crowd is lit exactly as it was.
-        let off = MetabolicRates::default();
-        assert_eq!(off.light_occlusion, 0, "occlusion is not off by default");
+    fn shading_at_zero_is_off_and_never_brightens() {
+        // At an occlusion of zero a cell in a crowd is lit exactly as it was. Whether zero is the
+        // *default* is the economy's business, not this test's.
+        let off = MetabolicRates {
+            light_occlusion: 0,
+            ..MetabolicRates::reference()
+        };
         for pressure in [0, Q10_ONE, Q10_ONE * 8, i32::MAX] {
             assert_eq!(shaded(Q10_ONE, pressure, &off), Q10_ONE);
         }
 
         let on = MetabolicRates {
             light_occlusion: Q10_ONE / 8,
-            ..MetabolicRates::default()
+            ..MetabolicRates::reference()
         };
         // A cell nothing is pressing on is unshaded, by construction rather than by calibration.
         assert_eq!(shaded(Q10_ONE, 0, &on), Q10_ONE);

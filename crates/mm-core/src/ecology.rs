@@ -1711,7 +1711,7 @@ mod tests {
         // default is now zero — this tests the mechanism, not whether it is switched on.
         let config = EcologyConfig {
             crowding_damage: Q10_ONE / 64,
-            ..EcologyConfig::default()
+            ..EcologyConfig::reference()
         };
         cells.age[bi] = config.crowding_grace;
         cells.age[si] = config.crowding_grace;
@@ -1831,8 +1831,8 @@ mod tests {
             &index,
             &[],
             &[],
-            &EcologyConfig::default(),
-            &crate::organelle::OrganelleCatalogue::balanced(),
+            &EcologyConfig::reference(),
+            &crate::organelle::OrganelleCatalogue::reference(),
             &mut ledger,
         );
 
@@ -1865,8 +1865,8 @@ mod tests {
             &index,
             &[],
             &[],
-            &EcologyConfig::default(),
-            &crate::organelle::OrganelleCatalogue::balanced(),
+            &EcologyConfig::reference(),
+            &crate::organelle::OrganelleCatalogue::reference(),
             &mut ledger,
         );
         assert_eq!(cells.damage[cells.index(victim).unwrap()], 0);
@@ -1891,8 +1891,8 @@ mod tests {
             &index,
             &[],
             &[],
-            &EcologyConfig::default(),
-            &crate::organelle::OrganelleCatalogue::balanced(),
+            &EcologyConfig::reference(),
+            &crate::organelle::OrganelleCatalogue::reference(),
             &mut ledger,
         );
         assert_eq!(
@@ -1920,8 +1920,8 @@ mod tests {
             &index,
             &[],
             &[],
-            &EcologyConfig::default(),
-            &crate::organelle::OrganelleCatalogue::balanced(),
+            &EcologyConfig::reference(),
+            &crate::organelle::OrganelleCatalogue::reference(),
             &mut ledger,
         );
 
@@ -1951,8 +1951,8 @@ mod tests {
             &index,
             &[],
             &[],
-            &EcologyConfig::default(),
-            &crate::organelle::OrganelleCatalogue::balanced(),
+            &EcologyConfig::reference(),
+            &crate::organelle::OrganelleCatalogue::reference(),
             &mut ledger,
         );
         assert!(
@@ -1979,8 +1979,8 @@ mod tests {
             &index,
             &[],
             &[],
-            &EcologyConfig::default(),
-            &crate::organelle::OrganelleCatalogue::balanced(),
+            &EcologyConfig::reference(),
+            &crate::organelle::OrganelleCatalogue::reference(),
             &mut ledger,
         );
         assert_eq!(substrate.chem_at(CARRION, 5, 5), before);
@@ -2046,12 +2046,12 @@ mod tests {
             seed: 3,
             width: 16,
             height: 16,
-            ..crate::Scenario::default()
+            ..crate::Scenario::reference()
         })
         .expect("world");
         world.set_biology(crate::biology::BiologyConfig {
             mutation: crate::MutationRates::none(),
-            ..crate::biology::BiologyConfig::default()
+            ..crate::biology::BiologyConfig::reference()
         });
         let genome = world.genomes().intern(vec![0x2E]).expect("genome");
         let seed = |mass: i32| CellSeed {
@@ -2113,7 +2113,7 @@ mod tests {
             seed: 3,
             width: 16,
             height: 16,
-            ..crate::Scenario::default()
+            ..crate::Scenario::reference()
         })
         .expect("world");
         world.run(20);

@@ -101,7 +101,7 @@ fn patchy(seed: u64) -> Scenario {
         },
         current: CurrentField::Still,
         seeding,
-        ..Scenario::default()
+        ..Scenario::reference()
     }
 }
 
@@ -168,8 +168,8 @@ fn scattered_baseline() -> f64 {
 fn run_line(bytes: &[u8], scenario: Scenario, ticks: u64) -> Option<(f64, usize)> {
     let mut world = World::new(scenario).expect("world");
     world.set_biology(BiologyConfig {
-        mutation: MutationRates::default(),
-        ..BiologyConfig::default()
+        mutation: MutationRates::reference(),
+        ..BiologyConfig::reference()
     });
 
     for k in 0..16u32 {
@@ -307,7 +307,7 @@ fn cilia_actually_move_a_population_around() {
     let mut world = World::new(patchy(5)).unwrap();
     world.set_biology(BiologyConfig {
         mutation: MutationRates::none(),
-        ..BiologyConfig::default()
+        ..BiologyConfig::reference()
     });
     let genome = world.genomes().intern(sighted).unwrap();
     let id = world.spawn_cell(CellSeed {
@@ -481,8 +481,8 @@ fn the_patches_still_exist_once_a_population_has_been_eating_them() {
     let bytes = assemble("drifter.mm");
     let mut world = World::new(patchy(1)).unwrap();
     world.set_biology(BiologyConfig {
-        mutation: MutationRates::default(),
-        ..BiologyConfig::default()
+        mutation: MutationRates::reference(),
+        ..BiologyConfig::reference()
     });
     for k in 0..16u32 {
         let genome = world.genomes().intern(bytes.clone()).expect("genome");
@@ -662,7 +662,7 @@ fn arena_determinism() {
         let mut world = World::new(patchy(99)).expect("world");
         world.set_biology(BiologyConfig {
             mutation: MutationRates::none(),
-            ..BiologyConfig::default()
+            ..BiologyConfig::reference()
         });
         for (k, bytes) in [&a, &b].iter().enumerate() {
             let genome = world.genomes().intern((*bytes).clone()).unwrap();
@@ -717,7 +717,7 @@ fn cilia_push_on_the_water_rather_than_on_nothing() {
     let mut world = World::new(patchy(7)).unwrap();
     world.set_biology(BiologyConfig {
         mutation: MutationRates::none(),
-        ..BiologyConfig::default()
+        ..BiologyConfig::reference()
     });
     let genome = world.genomes().intern(sighted).unwrap();
     let id = world.spawn_cell(CellSeed {

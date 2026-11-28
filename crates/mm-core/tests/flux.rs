@@ -28,7 +28,7 @@ fn empty(flux: Vec<Flux>) -> Scenario {
         current: CurrentField::Still,
         jitter: 0,
         flux,
-        ..Scenario::default()
+        ..Scenario::reference()
     }
 }
 

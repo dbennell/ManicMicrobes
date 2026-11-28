@@ -43,12 +43,12 @@ fn living(size: u32) -> World {
             Seeding::Uniform { chemical: 11, per_square: q10(400) },
             Seeding::Uniform { chemical: 14, per_square: q10(400) },
         ],
-        ..Scenario::default()
+        ..Scenario::reference()
     };
     let mut world = World::new(sc).expect("a world");
     world.set_biology(BiologyConfig {
-        mutation: MutationRates::default(),
-        ..BiologyConfig::default()
+        mutation: MutationRates::reference(),
+        ..BiologyConfig::reference()
     });
     let src = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../genomes/ancestor.mm"),

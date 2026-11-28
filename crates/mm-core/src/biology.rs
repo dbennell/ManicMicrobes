@@ -2449,7 +2449,7 @@ mod tests {
                 ledger: Ledger::new(),
                 intents: IntentBuffer::new(),
                 pending: Pending::default(),
-                config: BiologyConfig::default(),
+                config: BiologyConfig::reference(),
                 pool: GenomePool::new(),
             }
         }

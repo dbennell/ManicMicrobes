@@ -67,7 +67,7 @@ fn scenario(file: &str) -> Scenario {
             .unwrap_or_else(|e| panic!("{stem}: {e}"));
     }
     library
-        .load_scenario(&text)
+        .load_scenario_under(&text, mm_core::economy::REFERENCE)
         .unwrap_or_else(|e| panic!("{file}: {e}"))
 }
 
@@ -490,7 +490,7 @@ fn what_actually_kills_the_hoarder() {
     }
     eprintln!(
         "\nthe osmotic threshold is {} units; a membrane at param 24 fails past {} damage.",
-        mm_core::MetabolicRates::default().osmotic_threshold / mm_core::Q10_ONE,
+        mm_core::MetabolicRates::reference().osmotic_threshold / mm_core::Q10_ONE,
         24
     );
 }
@@ -601,7 +601,7 @@ fn how_many_vacuoles_the_hoarder_needs() {
     eprintln!(
         "
 threshold {} units; each granule costs {} Q10 a tick to carry, against a gross of 2,400.",
-        mm_core::MetabolicRates::default().osmotic_threshold / mm_core::Q10_ONE,
+        mm_core::MetabolicRates::reference().osmotic_threshold / mm_core::Q10_ONE,
         16 + 255,
     );
 }

@@ -62,7 +62,7 @@ fn petri(seed: u64) -> Scenario {
                 per_square: (q10(400)) / 53,
             },
         ],
-        ..Scenario::default()
+        ..Scenario::reference()
     }
 }
 
@@ -129,8 +129,8 @@ fn matter_is_conserved_with_life_in_the_world() {
     let bytes = assemble("ancestor.mm");
     let mut world = World::new(petri(7)).unwrap();
     world.set_biology(BiologyConfig {
-        mutation: MutationRates::default(),
-        ..BiologyConfig::default()
+        mutation: MutationRates::reference(),
+        ..BiologyConfig::reference()
     });
     seed_ancestors(&mut world, &bytes, 12);
 
@@ -196,8 +196,8 @@ fn persistence_run(ticks: u64, seeds: &[u64]) {
     for seed in seeds {
         let mut world = World::new(petri(*seed)).unwrap();
         world.set_biology(BiologyConfig {
-            mutation: MutationRates::default(),
-            ..BiologyConfig::default()
+            mutation: MutationRates::reference(),
+            ..BiologyConfig::reference()
         });
         seed_ancestors(&mut world, &bytes, 12);
 
@@ -337,7 +337,7 @@ fn selection_run(ticks: u64, seeds: &[u64]) -> usize {
         let mut world = World::new(petri(*seed)).unwrap();
         world.set_biology(BiologyConfig {
             mutation: MutationRates::none(),
-            ..BiologyConfig::default()
+            ..BiologyConfig::reference()
         });
 
         // Alternating, so neither gets the better half of the slide.
@@ -487,8 +487,8 @@ fn fidelity_run(ticks: u64, seed: u64, fluctuating: bool) -> Option<(i64, i64)> 
     }
     let mut world = World::new(scenario).unwrap();
     world.set_biology(BiologyConfig {
-        mutation: MutationRates::default(),
-        ..BiologyConfig::default()
+        mutation: MutationRates::reference(),
+        ..BiologyConfig::reference()
     });
     seed_ancestors(&mut world, &bytes, 12);
 
@@ -588,8 +588,8 @@ fn hash_after(ticks: u64, threads: usize) -> u64 {
         let bytes = assemble("ancestor.mm");
         let mut world = World::new(petri(7)).unwrap();
         world.set_biology(BiologyConfig {
-            mutation: MutationRates::default(),
-            ..BiologyConfig::default()
+            mutation: MutationRates::reference(),
+            ..BiologyConfig::reference()
         });
         seed_ancestors(&mut world, &bytes, 12);
         for _ in 0..ticks {

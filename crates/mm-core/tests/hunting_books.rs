@@ -34,7 +34,7 @@ fn soup(w: u32, h: u32) -> Scenario {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scenarios/soup.ron"),
     )
     .expect("soup");
-    let mut scenario = Scenario::from_ron(&src).expect("parse");
+    let mut scenario = Scenario::from_ron_under(&src, Some(mm_core::economy::REFERENCE)).expect("parse");
     scenario.width = w;
     scenario.height = h;
     scenario.biology.mutation = MutationRates::none();
@@ -231,7 +231,7 @@ fn the_same_drop_with_mutation_on() {
     ] {
         let mut scenario = soup(size, size);
         if mutate {
-            scenario.biology.mutation = MutationRates::default();
+            scenario.biology.mutation = MutationRates::reference();
         }
         let mut world = World::new(scenario).expect("world");
         world.place_founders(&assemble("ancestor.mm"), 16);

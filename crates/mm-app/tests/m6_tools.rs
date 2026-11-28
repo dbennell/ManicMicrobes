@@ -69,7 +69,7 @@ fn petri(size: u32) -> Scenario {
                 per_square: (q10(400)) / 53,
             },
         ],
-        ..Scenario::default()
+        ..Scenario::reference()
     }
 }
 
@@ -78,7 +78,7 @@ fn world_running(genome: &[u8]) -> World {
     let mut world = World::new(petri(48)).expect("world");
     world.set_biology(BiologyConfig {
         mutation: MutationRates::none(),
-        ..BiologyConfig::default()
+        ..BiologyConfig::reference()
     });
     for k in 0..6u32 {
         let g = world.genomes().intern(genome.to_vec()).expect("genome");

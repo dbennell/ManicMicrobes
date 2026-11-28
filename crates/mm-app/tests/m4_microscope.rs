@@ -61,7 +61,7 @@ fn scenario(seed: u64) -> Scenario {
                 per_square: (q10(400)) / 53,
             },
         ],
-        ..Scenario::default()
+        ..Scenario::reference()
     }
 }
 
@@ -76,8 +76,8 @@ fn seed_life(world: &mut World) {
     .expect("the ancestor genome is in the repository");
     let bytes = mm_asm::assemble(&src).expect("it assembles").bytes;
     world.set_biology(BiologyConfig {
-        mutation: MutationRates::default(),
-        ..BiologyConfig::default()
+        mutation: MutationRates::reference(),
+        ..BiologyConfig::reference()
     });
     for k in 0..12u32 {
         let genome = world.genomes().intern(bytes.clone()).expect("interned");

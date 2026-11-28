@@ -1682,7 +1682,7 @@ mod tests {
 
     #[test]
     fn costs_scale_with_param_and_never_overflow() {
-        let cat = OrganelleCatalogue::balanced();
+        let cat = OrganelleCatalogue::reference();
         for kind in *OrganelleType::all() {
             let spec = cat.spec(kind);
             let small = spec.matter_cost(0);
@@ -1738,7 +1738,7 @@ mod tests {
         // Asserted against the arithmetic rather than against a recorded table, over every type
         // and every `param` a `u8` can hold, because a rounding error that only appears at
         // param 173 is exactly the kind this would otherwise ship.
-        let cat = OrganelleCatalogue::balanced();
+        let cat = OrganelleCatalogue::reference();
         for kind in OrganelleType::all() {
             let spec = cat.spec(*kind);
             for param in 0..=255u8 {
@@ -1764,7 +1764,7 @@ mod tests {
         // `digestive_capacity_by_pathway`, not about anything the type system can see. So the
         // table is written by hand and the catalogue is held to it — switching one on later
         // means editing the list, which is the point.
-        let cat = OrganelleCatalogue::balanced();
+        let cat = OrganelleCatalogue::reference();
         for kind in OrganelleType::all() {
             let dial = cat.spec(*kind).upkeep_throttled;
             let listed = THROTTLEABLE.contains(kind);
@@ -1796,7 +1796,7 @@ mod tests {
         // Both halves matter. Cheaper, or there is no dormancy; not free, or there is no
         // pressure against carrying sixteen of everything shut — which is the pressure
         // `docs/ECONOMY.md` §12.1 measures.
-        let cat = OrganelleCatalogue::balanced();
+        let cat = OrganelleCatalogue::reference();
         for kind in THROTTLEABLE {
             let spec = cat.spec(kind);
             let open = spec.upkeep_cost_at(100, Q10_ONE);
@@ -1822,7 +1822,7 @@ mod tests {
     fn an_organelle_under_construction_cannot_be_slept_through() {
         // The one asymmetry the self-enforcing bargain does not cover: an unfinished organelle
         // produces nothing open or shut, so a discount for closing it would be free.
-        let cat = OrganelleCatalogue::balanced();
+        let cat = OrganelleCatalogue::reference();
         let mut slots = [Organelle::empty(); SLOT_COUNT];
         slots[0] = Organelle::finished(OrganelleType::Membrane, 24);
         slots[2] = Organelle::building(OrganelleType::Chloroplast, 100, 5);
@@ -1871,7 +1871,7 @@ mod tests {
 
     #[test]
     fn a_loadout_sleeps_by_what_it_shuts_and_no_more() {
-        let cat = OrganelleCatalogue::balanced();
+        let cat = OrganelleCatalogue::reference();
         let mut slots = [Organelle::empty(); SLOT_COUNT];
         slots[0] = Organelle::finished(OrganelleType::Membrane, 24);
         slots[1] = Organelle::finished(OrganelleType::Nucleus, 56);
@@ -1906,7 +1906,7 @@ mod tests {
     #[test]
     fn upkeep_counts_unfinished_organelles() {
         // A half-built mitochondrion is still matter the cell is carrying around.
-        let cat = OrganelleCatalogue::balanced();
+        let cat = OrganelleCatalogue::reference();
         let mut slots = [Organelle::empty(); SLOT_COUNT];
         slots[0] = Organelle::finished(OrganelleType::Membrane, 10);
         let bare = cat.upkeep(&slots);

@@ -29,7 +29,7 @@ fn slide() -> Scenario {
         light: LightRegime::Uniform { intensity: 0 },
         current: CurrentField::Still,
         jitter: 0,
-        ..Scenario::default()
+        ..Scenario::reference()
     }
 }
 

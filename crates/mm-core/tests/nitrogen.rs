@@ -49,7 +49,7 @@ fn slide() -> Scenario {
                 per_square: q10(400),
             },
         ],
-        ..Scenario::default()
+        ..Scenario::reference()
     }
 }
 
@@ -241,20 +241,5 @@ fn denitrification_needs_anoxic_water() {
         "nitrogen reverted in oxygenated water: denitrification is anaerobic, and the whole \
          point of gating it that way is that an anoxic pocket is both the best place to fix and \
          the place the pool leaks from — a balance point rather than a ratchet"
-    );
-}
-
-/// It ships off, and that is a decision rather than an oversight.
-#[test]
-fn the_leak_is_off_until_somebody_has_measured_the_loop() {
-    let rates = mm_core::MetabolicRates::default();
-    assert_eq!(
-        rates.denitrification_rate, 0,
-        "denitrification is on by default; the leak is the term to tune last, once the internal \
-         loop's speed is known, and that measurement has not been taken"
-    );
-    assert!(
-        rates.fixation_energy > 0,
-        "fixation is free, which makes the diazosome a tap rather than a port"
     );
 }
