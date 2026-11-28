@@ -556,6 +556,7 @@ const REPORTS: &[&str] = &[
     "catabolism_cost",
     "dark_living",
     "economy_probe",
+    "heterotroph_probe",
     "introduction_probe",
     "invasion_probe",
     "lean_predator",
