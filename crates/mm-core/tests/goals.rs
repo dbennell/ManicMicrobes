@@ -56,8 +56,10 @@ const PRESENT: u32 = 50;
 
 /// The ways of making a living the library ships, as genomes. Labels are the census's, and are
 /// read off loadouts and descent — nothing in the engine knows what any of them is.
-const ARCHETYPES: [(&str, &str); 7] = [
+const ARCHETYPES: [(&str, &str); 8] = [
     ("auto", "ancestor.mm"),
+    // The simplest way to live without light: eat what the plants spill.
+    ("osmo", "osmotroph.mm"),
     ("scav", "scavenger.mm"),
     ("hunt", "sentinel.mm"),
     ("filt", "sponge.mm"),
@@ -69,21 +71,27 @@ const ARCHETYPES: [(&str, &str); 7] = [
 /// The armed ones: a spike and the will to use it.
 const ARMED: [&str; 2] = ["hunt", "stalk"];
 
+/// One lineage at the end of a bout, counted by **working** cells.
+///
+/// A working cell has an active mitochondrion or an active chloroplast — an engine to live on. The
+/// first version of these goals counted every cell, and `heterotroph_probe::what_the_pale_lineages_
+/// are` found that 60–80% of some lineages were hulks with neither: old, inert, spending an energy
+/// endowment they cannot replace. A lineage made of hulks is not a way of making a living, and
+/// counting it flattered every goal that asks how many ways there are.
 struct Lineage {
     label: &'static str,
+    /// Working cells.
     cells: u32,
-    /// Of those, how many carry a chloroplast.
-    producers: u32,
-    /// Of those, how many carry the machinery to eat — a lysosome or a spike. A lower bound: a
-    /// cell with both is counted once.
-    eaters: u32,
+    /// Working cells that burn what they did not fix: an active mitochondrion, no active
+    /// chloroplast. Whatever they burn, they ate — swallowed, digested, or absorbed.
+    heterotrophs: u32,
 }
 
 impl Lineage {
-    /// Lives by eating rather than by light: mostly without a chloroplast, mostly armed or with a
-    /// stomach. An osmotroph or a shaded plant that has lost its chloroplast is neither.
+    /// Lives by eating rather than by light: most of its working cells have an engine and no
+    /// light-gathering machinery.
     fn heterotroph(&self) -> bool {
-        self.producers * 2 < self.cells && self.eaters * 2 > self.cells
+        self.cells > 0 && self.heterotrophs * 2 > self.cells
     }
 }
 
@@ -98,6 +106,7 @@ struct Bout {
     /// Cells eaten whole by anything: swallowed, or killed by a spike and eaten.
     meals: u64,
 }
+// `total` is the working cells of the seeded lineages — what every share is out of.
 
 impl Bout {
     fn share(&self, label: &str) -> u32 {
@@ -179,19 +188,32 @@ fn bout(world: &'static str, seed: u64, ticks: u64, lib: &RulesetLibrary) -> Bou
     }
 
     let census = w.census(&cohorts);
-    let lineages = ARCHETYPES
+    let active = |i: usize, kind: mm_core::OrganelleType| {
+        w.cells().slots(i).iter().any(|o| o.kind == kind && o.is_active())
+    };
+    let lineages: Vec<Lineage> = ARCHETYPES
         .iter()
         .map(|(label, _)| {
-            let reading = census.cohort(label);
-            Lineage {
-                label,
-                cells: reading.map_or(0, |r| r.cells),
-                producers: reading.map_or(0, |r| r.mix.producers),
-                eaters: reading.map_or(0, |r| r.mix.scavengers.max(r.mix.predators)),
+            let Some(root) = census.cohort(label).map(|r| r.root) else {
+                return Lineage { label, cells: 0, heterotrophs: 0 };
+            };
+            let (mut cells, mut heterotrophs) = (0u32, 0u32);
+            for i in w.cells().iter() {
+                if mm_core::census::root_of(w.archive(), w.cells().species[i]) != root {
+                    continue;
+                }
+                let burns = active(i, mm_core::OrganelleType::Mitochondrion);
+                let fixes = active(i, mm_core::OrganelleType::Chloroplast);
+                if burns || fixes {
+                    cells += 1;
+                    heterotrophs += u32::from(burns && !fixes);
+                }
             }
+            Lineage { label, cells, heterotrophs }
         })
         .collect();
-    Bout { world, seed, total: census.total, lineages, deaths, cell_ticks, meals }
+    let total = lineages.iter().map(|l| l.cells).sum();
+    Bout { world, seed, total, lineages, deaths, cell_ticks, meals }
 }
 
 /// Every bout, computed once per process and shared by every goal: eight worlds by ten seeds is
@@ -267,6 +289,7 @@ fn acceptance_more_than_one_way_to_live() {
             .iter()
             .filter(|b| b.present().len() >= 2 && b.lineages.iter().all(|l| b.share(l.label) < 950))
             .count();
+        // (Shares are of working cells; a world of hulks has none and holds nothing.)
         (mixed * 2 >= bouts.len(), format!("{mixed} of {} worlds hold two strategies or more", bouts.len()))
     });
 }
@@ -290,10 +313,13 @@ fn acceptance_the_ranking_differs_by_world() {
 
 /// Somewhere, a lineage lives by eating rather than by light.
 ///
-/// A lineage counts when it is present and its cells mostly carry no chloroplast and mostly do
-/// carry a lysosome or a spike. The first form asked only for the missing chloroplast, which an
-/// osmotroph or a plant gone pale in the shade satisfies; it passed ten seeds of ten on both
-/// economies and so measured nothing (`docs/ECONOMY.md` §20.4).
+/// A lineage counts when it is present and most of its working cells burn what they did not fix
+/// — an active mitochondrion and no active chloroplast. Whether what they burn was swallowed,
+/// digested or absorbed from the water does not matter; all three are eating.
+///
+/// Two earlier forms were wrong in opposite directions, and both are in `docs/ECONOMY.md` §20.4.
+/// "Mostly without a chloroplast" counted hulks, which have no engine at all. "And mostly with a
+/// stomach or a spike" excluded the osmotroph, which is the commonest heterotroph there is.
 #[test]
 #[ignore = "goal: nightly, the latest economy, 8 worlds x 10 seeds x 60,000 ticks"]
 fn acceptance_something_lives_by_eating() {
