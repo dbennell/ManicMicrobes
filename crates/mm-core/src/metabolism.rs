@@ -311,6 +311,23 @@ pub struct MetabolicRates {
     /// thriving cell pays it out of pocket and never notices; one that has stopped earning
     /// falls behind and eventually fails its own membrane.
     pub background_damage: i32,
+    /// How fast wear grows with age: each `Q10_ONE` here adds another
+    /// [`MetabolicRates::background_damage`] of wear per tick for every 1024 ticks a cell has
+    /// lived. `Q10`.
+    ///
+    /// Still not an age limit in the sense the note above means — nothing counts birthdays and
+    /// kills at a number. Wear rises, mending it costs energy and is capped at
+    /// [`MetabolicRates::repair_per_tick`], so a cell that earns well lives long and one that
+    /// does not falls behind sooner. What it changes is that *every* cell falls behind in the
+    /// end. Without it a settled slide was a photograph — sixty-five deaths per million cell-ticks
+    /// on the soup, and none at all under rival light (`docs/ZOO.md` §10.2) — because a cell that
+    /// can pay its flat repair bill lives forever, and a slide of immortals stuck at carrying
+    /// capacity produces no carrion, no vacancies and nothing for anything else to eat or to grow
+    /// into. Age is ticks since *birth*, so a mother ages and her daughters start young: a
+    /// lineage lives on through them.
+    ///
+    /// Zero reproduces the engine before it existed.
+    pub senescence: i32,
 
     /// The cost of being alive at all, `Q10` energy per tick, before any organelle is paid
     /// for.
@@ -664,6 +681,7 @@ impl Default for MetabolicRates {
             // halvings from doing nothing at all. Any further tempo pass has to raise the
             // membrane's damage *tolerance* instead, which is a stock and has room to spare.
             background_damage: 4,
+            senescence: 0,
             // About the same again as a bare membrane's own upkeep, so merely existing costs
             // roughly twice what it did and a working cell barely feels it.
             //
@@ -698,6 +716,15 @@ impl Default for MetabolicRates {
             energy_leak: Q10_ONE / 64,
         }
     }
+}
+
+/// The wear a cell of `age` takes on top of [`MetabolicRates::background_damage`], `Q10` damage
+/// per tick. Zero at birth, growing linearly with age at [`MetabolicRates::senescence`].
+#[must_use]
+pub fn senescent_wear(rates: &MetabolicRates, age: u32) -> i32 {
+    let wear = i64::from(rates.background_damage.max(0));
+    let grows = i64::from(rates.senescence.max(0));
+    ((wear * i64::from(age) * grows) >> 20).clamp(0, i64::from(i32::MAX)) as i32
 }
 
 /// The light actually reaching a cell, after the neighbours lying over it.
@@ -1562,6 +1589,7 @@ impl Metabolism {
             // Wear, on top of whatever the cell is poisoning itself with. Everything ages
             // now, including the cells that never respire.
             inflicted = inflicted.saturating_add(self.rates.background_damage.max(0));
+            inflicted = inflicted.saturating_add(senescent_wear(&self.rates, *age));
 
             // Repair, as far as the cell can pay for it. Bounded by three things: the
             // damage there is to mend, the rate it can mend at, and what it can afford.

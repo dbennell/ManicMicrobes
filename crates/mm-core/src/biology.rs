@@ -1157,6 +1157,7 @@ impl crate::state_hash::StateHash for BiologyConfig {
         h.i32(r.reactive_fraction);
         h.i32(r.throughput_per_param);
         h.i32(r.photosynthesis_per_param);
+        h.i32(r.senescence);
         h.i32(r.latent_per_substrate);
         h.i32(r.fixation_inhibition);
         h.i32(r.fixation_energy);

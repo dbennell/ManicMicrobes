@@ -440,6 +440,16 @@ pub const FIELDS: &[Field] = &[
         note: "energy each unit of repair costs. A cell that cannot pay cannot mend",
     },
     Field {
+        path: "metabolism.rates.senescence",
+        label: "senescence",
+        group: Group::Metabolism,
+        unit: Unit::Q10,
+        note: "how fast wear grows with age. Mending costs energy and is capped, so a cell that \
+               earns well lives long and one that does not falls behind sooner — but every cell \
+               falls behind in the end. At zero a cell that can pay its repair bill lives for \
+               ever, and a full slide is a photograph: no deaths, no carrion, no vacancies",
+    },
+    Field {
         path: "metabolism.rates.background_damage",
         label: "background damage",
         group: Group::Metabolism,
