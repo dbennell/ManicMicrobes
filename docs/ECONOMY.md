@@ -2561,3 +2561,35 @@ a property of those worlds' construction, not of a rate: crowding damage cannot 
 and nothing in the engine ends the life of a cell that can always pay its repair bill — which is
 what `senescence` was built for, and why it is the mechanism this points at, with the caveat §20
 already recorded: as built, its cost falls on the poor first and it empties the dim worlds.
+
+### 22.5 Economy 4: every cell dies of old age
+
+`senescence` could not end those worlds — it lets a cell pay to mend its age, so the poor die first
+and the sated never do. `MetabolicRates::lifespan` ends a cell at a fixed age however well it is
+doing (`tests/senescence.rs`), and a lineage lives on through daughters, who start young. Economy 4
+is economy 3 with a lifespan of 40,000 ticks. The goal was also corrected first: a world that has
+died out now counts against "the slide turns over", because a 24,000-tick lifespan passed it in
+every seed by emptying three worlds and the goal skipped empty ones.
+
+All twenty-one curated worlds, ten seeds by 60,000 ticks:
+
+```text
+                                       variety  ranking  eating  hunter  turnover  worlds that die out
+  economy 2                             10/10    10/10    7/10    10/10    0/10     none
+  economy 3 (crowding 64)               10/10    10/10   10/10    10/10    2/10     slow gyre 7/10
+  economy 3 + light per area 480        10/10    10/10   10/10    10/10    1/10     scattering, slow gyre
+  economy 3 + lifespan 24,000           10/10    10/10   10/10    10/10   (10/10)   scattering 10, slow gyre 10, seasons 5
+  economy 4 (lifespan 40,000)           10/10    10/10   10/10    10/10   10/10     scattering 9, slow gyre 10
+```
+
+(The 24,000 row's turnover was taken before the goal counted extinct worlds; under the corrected
+goal its three dead worlds fail it.)
+
+**What economy 4 costs, said plainly.** Two worlds die out: `the_slow_gyre`, which economy 3's
+crowding damage already emptied in seven seeds of ten, and `the_scattering`, whose cells at its
+light cliff divide less than once in forty thousand ticks. Both are counted against the turnover
+goal and are inside its one-in-eight tolerance. Economy 2 keeps both alive and freezes nearly half
+the library. Both worlds were calibrated against economy 1's numbers — `the_scattering`'s light was
+chosen to hold 190 cells "close to the cliff", and holds about twenty-five since economy 2 — and the
+re-measurement this economy asks for is of them: whether they should be re-authored for the economy
+that ships, or kept as the worlds that it cannot sustain.

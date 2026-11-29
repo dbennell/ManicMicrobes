@@ -714,7 +714,12 @@ impl Default for MetabolicRates {
             // membrane's damage *tolerance* instead, which is a stock and has room to spare.
             background_damage: 4,
             senescence: 0,
-            lifespan: 0,
+            // Economy 4. The longest lifespan that still ends the cells nothing else could: at
+            // 40,000 ticks the marbles and the short night, frozen under every earlier economy,
+            // turn over at 38–50 deaths per million cell-ticks. At 24,000 it also emptied
+            // `seasons`. It costs `the_scattering`, whose cells at its light cliff divide less
+            // than once a lifetime (`docs/ECONOMY.md` §22).
+            lifespan: 40_000,
             // About the same again as a bare membrane's own upkeep, so merely existing costs
             // roughly twice what it did and a working cell barely feels it.
             //
