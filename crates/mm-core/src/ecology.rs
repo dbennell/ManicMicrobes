@@ -469,13 +469,13 @@ impl Default for EcologyConfig {
             // Half and half, because flesh is both and there is no reason in the physics to
             // prefer either. It is the first cut, not a result — `mm_core::balance` decides it.
             digestion_structural_share: Q10_ONE / 2,
-            // Economy 2. Off in economy 1, where measured on its own it "moved the settled
-            // population by 1.3% and killed almost nobody". Measured with the rest of economy 2 it
-            // is what keeps a jammed slide turning over: the soup went from three deaths per
-            // million cell-ticks to fifty-four, and it costs only the cells being pressed, where
-            // `senescence` — the other candidate — costs every poor cell and emptied the dim
-            // worlds (`docs/ECONOMY.md` §20).
-            crowding_damage: Q10_ONE / 64,
+            // Economy 3: four times economy 2's. Off in economy 1, where measured on its own it
+            // "moved the settled population by 1.3% and killed almost nobody". It is what unjams a
+            // slide, and it costs only the cells being pressed, where `senescence` costs every poor
+            // cell first and emptied the dim worlds (`docs/ECONOMY.md` §20). Over all twenty-one
+            // curated worlds and ten seeds it took "something lives by eating" from seven seeds to
+            // ten and "the slide turns over" from none to two, at no cost to the other goals (§22).
+            crowding_damage: Q10_ONE / 16,
             crowding_grace: 64,
             // `biology::radius` of a cell of about thirty units of mass, which is what the
             // ancestors are seeded at: a quarter of a square plus five eighths.

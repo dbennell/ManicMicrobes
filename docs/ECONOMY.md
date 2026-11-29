@@ -2497,3 +2497,67 @@ water — the one world that is a near-photograph in every economy tried — to 
   cannot, and a motile one has not been written against economy 2's mitochondrion.
 - **The open water** settles near a photograph under every economy tried.
 - **Turnover without a uniform cost** — 21.4.
+
+---
+
+## 22. The whole library, light per area, and the worlds that are frozen by construction
+
+### 22.1 The goals are asked of every curated world
+
+They were asked of nine hand-picked worlds, "one of each kind". A goal about whether the ranking
+differs by world should not depend on somebody's choice of which worlds to ask, so `tests/goals.rs`
+now uses the same twenty-one curated worlds as `acceptance_no_degenerate_optimum`, kept in step
+with `scenarios/` by `the_library_list_is_the_scenarios_directory`. Every threshold kept the
+fraction it was written as; "at most one world in eight may be a photograph" is now exactly that.
+
+### 22.2 Light per area, built and measured
+
+`MetabolicRates::light_per_area` bounds what a cell can fix by the light falling on its footprint,
+`pi * radius^2` — a plant limited by light per area, literally. At 480 a mass-60 cell with the
+library's param-60 chloroplast sits exactly at its own limit and a young plant of mass thirty fixes
+about three fifths of that (`tests/autotrophy.rs`). With crowding damage at 64, twenty-one worlds,
+ten seeds:
+
+```text
+                                     variety  ranking  eating  hunter  turnover
+  crowding 64                         10/10    10/10    10/10   10/10    2/10
+  crowding 64 + light per area 480    10/10    10/10    10/10   10/10    1/10
+```
+
+and under the second `the_scattering` fell to a median of one cell and `the_slow_gyre` to none. A
+cap on what a plant can fix is a cost every plant pays, and it lands on the dimmest worlds first —
+§10.5's rule once more. It stays a parameter, at zero.
+
+### 22.3 Economy 3: crowding damage at 64
+
+Over the whole library the trade §21.4 found on nine worlds disappears — the ranking holds at ten
+seeds of ten either way — and what is left is the comparison:
+
+```text
+                                  variety  ranking  eating  hunter  turnover
+  economy 2 (crowding 16)          10/10    10/10    7/10    10/10    0/10
+  economy 3 (crowding 64)          10/10    10/10   10/10    10/10    2/10
+```
+
+so economy 3 is published with `crowding_damage` at 64 and nothing else moved. It does cost one
+world: `the_slow_gyre`, which economy 2 keeps at about 2,400 cells, is dying under it.
+
+### 22.4 Three worlds that do not turn over under any economy tried
+
+```text
+                        photographs, of ten seeds     why
+  the_marbles                  9–10                   rigid, thick-walled cells (membrane 255) that
+                                                      barely press on each other, so crowding damage
+                                                      hardly reaches them — the world exists to show
+                                                      that picture
+  the_short_night              8–9                    a day/night slide whose cells, fed by day, sit
+                                                      out the night and do not die
+  the_slow_gyre               (dying)                 a median of zero cells at 60,000 ticks
+```
+
+With three of twenty-one frozen in most seeds, "at most one in eight" cannot hold whatever the
+rest of the library does. That is the turnover goal's real failure on the whole library, and it is
+a property of those worlds' construction, not of a rate: crowding damage cannot reach a rigid cell,
+and nothing in the engine ends the life of a cell that can always pay its repair bill — which is
+what `senescence` was built for, and why it is the mechanism this points at, with the caveat §20
+already recorded: as built, its cost falls on the poor first and it empties the dim worlds.
