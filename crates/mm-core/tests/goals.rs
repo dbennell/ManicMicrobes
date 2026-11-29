@@ -383,17 +383,26 @@ fn acceptance_a_hunter_holds_its_own() {
 /// deaths at all — and a median hides one or two of those behind busy neighbours. The first version
 /// of this goal asked for a median of 195 deaths per million cell-ticks, and economy 1 passed it
 /// while the thicket sat at zero; it was measuring the wrong end. A photograph here is a world
-/// with cells on it and fewer than 30 deaths per million cell-ticks once settled — one death per
+/// that has died out, or has cells on it and fewer than 30 deaths per million cell-ticks once settled — one death per
 /// thirty-odd thousand cell-ticks, a slide where almost nothing happens for as long as anyone
 /// watches — and at most one world in eight may be one.
 #[test]
 #[ignore = "goal: nightly, the latest economy, 21 worlds x 10 seeds x 60,000 ticks"]
 fn acceptance_the_slide_turns_over() {
     goal("the slide turns over", |bouts| {
+        // A world that has died out counts as frozen. An empty slide does not turn over, and
+        // leaving it out let a 24,000-tick lifespan pass this goal by emptying the three worlds
+        // that were hardest to keep alive (`docs/ECONOMY.md` §22).
         let rates: Vec<(&str, u64)> = bouts
             .iter()
-            .filter(|b| b.cell_ticks > 0 && b.total > 0)
-            .map(|b| (b.world, b.deaths * 1_000_000 / b.cell_ticks))
+            .map(|b| {
+                let rate = if b.total == 0 || b.cell_ticks == 0 {
+                    0
+                } else {
+                    b.deaths * 1_000_000 / b.cell_ticks
+                };
+                (b.world, rate)
+            })
             .collect();
         let photographs: Vec<&(&str, u64)> = rates.iter().filter(|(_, r)| *r < 30).collect();
         // At most one world in eight, as a fraction, so the bar is the same however many worlds
