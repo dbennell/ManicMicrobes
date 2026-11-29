@@ -24,6 +24,11 @@ const OXIDANT: usize = 14;
 /// standard body — run for `ticks`, with `food` units of sugar already inside it. Returns the
 /// energy it gained.
 fn income(photosynthesis_per_param: i32, food: i32, ticks: u64) -> i32 {
+    income_of(photosynthesis_per_param, food, ticks, 40, 0)
+}
+
+/// The same lone cell at `mass`, with `light_per_area` set.
+fn income_of(photosynthesis_per_param: i32, food: i32, ticks: u64, mass: i32, light_per_area: i32) -> i32 {
     let mut world = World::new(Scenario {
         name: "lit".to_string(),
         seed: 3,
@@ -35,6 +40,7 @@ fn income(photosynthesis_per_param: i32, food: i32, ticks: u64) -> i32 {
     .expect("world");
     let mut b = BiologyConfig::reference();
     b.metabolism.rates.photosynthesis_per_param = photosynthesis_per_param;
+    b.metabolism.rates.light_per_area = light_per_area;
     // Nothing but conversion moving the energy: no bank leak to hide a difference in.
     b.metabolism.rates.energy_leak = 0;
     world.set_biology(b);
@@ -45,7 +51,7 @@ fn income(photosynthesis_per_param: i32, food: i32, ticks: u64) -> i32 {
     let id = world.spawn_cell(CellSeed {
         x: pos(8),
         y: pos(8),
-        mass: q10(40),
+        mass: q10(mass),
         energy: q10(100),
         membrane: 48,
         key: 11,
@@ -132,4 +138,16 @@ fn a_founder_is_handed_the_chloroplast_the_economy_says_and_no_other() {
             assert!(mito, "a founder was not given a mitochondrion");
         }
     }
+}
+
+#[test]
+fn a_plant_is_limited_by_the_light_that_falls_on_its_area() {
+    let rate = BiologyConfig::reference().metabolism.rates.photosynthesis_per_param;
+    // Off: a chloroplast fixes what its size says, whatever the cell around it.
+    let (small, large) = (income_of(rate, 0, 20, 30, 0), income_of(rate, 0, 20, 120, 0));
+    assert!((small - large).abs() * 20 < large.max(1), "size mattered with the bound off: {small} vs {large}");
+    // On: the same chloroplast in a small cell catches only what its face admits.
+    let (small, large) = (income_of(rate, 0, 20, 30, 480), income_of(rate, 0, 20, 120, 480));
+    assert!(small * 10 < large * 9, "a small cell fixed {small} against a large one's {large}");
+    assert!(small > 0, "a small cell fixed nothing at all");
 }

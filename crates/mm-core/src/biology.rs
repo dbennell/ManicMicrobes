@@ -1171,6 +1171,7 @@ impl crate::state_hash::StateHash for BiologyConfig {
         h.i32(r.metabolic_floor);
         h.i32(r.mass_upkeep);
         h.i32(r.light_per_perimeter);
+        h.i32(r.light_per_area);
         h.i32(r.repair_energy_per_unit);
         h.i32(r.background_damage);
         h.i32(r.osmotic_threshold);

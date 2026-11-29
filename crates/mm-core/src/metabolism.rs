@@ -417,6 +417,22 @@ pub struct MetabolicRates {
     /// not a scale penalty for being big.
     pub light_per_perimeter: i32,
 
+    /// Photosynthesis a cell's own footprint admits, per unit of area (`pi * radius^2`, in
+    /// squares) at full light, `Q10`. A bound rather than a rate: the chloroplast's capacity is
+    /// scaled down to it when it would exceed it.
+    ///
+    /// A plant is limited by the light that falls on it, and light falls per area. Without this a
+    /// chloroplast's output went with the organelle's size and nothing else, so a small cell with a
+    /// big chloroplast caught as much light as a large one. With it, what a cell can fix is bounded
+    /// by its footprint times the light on it — calibrated so a cell of mass sixty with the
+    /// library's param-60 chloroplast sits exactly at its own limit, a young plant of mass thirty
+    /// fixes about three fifths of that, and a large mixotroph is never bound.
+    ///
+    /// `light_per_perimeter` above is the same bound through the skin rather than the face, and was
+    /// measured binding at the wrong end; this one binds where it should, on the small. Zero
+    /// reproduces the engine before it existed.
+    pub light_per_area: i32,
+
     /// How much light a cell loses to the neighbours pressing on it, `Q10`.
     ///
     /// # Why light has to be rival, and why this is the only shape it can take
@@ -699,6 +715,12 @@ impl Default for MetabolicRates {
             // `tests/size_tradeoff.rs` is for.
             mass_upkeep: 0,
             light_per_perimeter: 0,
+            // Built, tested, and at zero on the measurement: at 480 — a mass-60 cell with the
+            // library's chloroplast exactly at its own limit — it took `the_scattering` to a
+            // median of one cell and `the_slow_gyre` to none. Capping what a plant can fix is a
+            // cost every plant pays, and it lands on the dimmest worlds first (`docs/ECONOMY.md`
+            // §22).
+            light_per_area: 0,
             // Set from `transport_probe::how_dark_does_the_core_have_to_be`. See the field.
             light_occlusion: 0,
             rigidity_gain: 0,
@@ -951,6 +973,20 @@ impl Metabolism {
                     for p in &mut slot.photosynthesis {
                         // Scaled rather than clamped, so a cell running two pathways keeps the
                         // proportion between them and only the total is bounded.
+                        *p = ((*p as i64 * admitted as i64) / wanted as i64) as i32;
+                    }
+                }
+            }
+            // See `MetabolicRates::light_per_area`: the same kind of bound, through the cell's
+            // footprint — what can fall on it.
+            if self.rates.light_per_area > 0 {
+                let r = crate::biology::radius(cells, i);
+                // pi in Q10: 3.1416 * 1024 = 3217.
+                let area = crate::fixed::q10_scale(crate::fixed::q10_scale(r, r), 3217);
+                let admitted = crate::fixed::q10_scale(area, self.rates.light_per_area);
+                let wanted: i32 = slot.photosynthesis.iter().copied().fold(0, i32::saturating_add);
+                if wanted > admitted && wanted > 0 {
+                    for p in &mut slot.photosynthesis {
                         *p = ((*p as i64 * admitted as i64) / wanted as i64) as i32;
                     }
                 }

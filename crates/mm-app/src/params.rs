@@ -265,6 +265,15 @@ pub const FIELDS: &[Field] = &[
                organelle but the chloroplast",
     },
     Field {
+        path: "metabolism.rates.light_per_area",
+        label: "light per area",
+        group: Group::Metabolism,
+        unit: Unit::Q10,
+        note: "how much a cell can fix per unit of its own footprint in full light. A plant is \
+               limited by the light that falls on it: a small cell with a big chloroplast catches \
+               no more than its face admits. Zero leaves the chloroplast's size the only limit",
+    },
+    Field {
         path: "metabolism.rates.photosynthesis_per_param",
         label: "photosynthesis per param",
         group: Group::Metabolism,
