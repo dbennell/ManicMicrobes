@@ -732,12 +732,12 @@ impl Default for MetabolicRates {
             // `tests/size_tradeoff.rs` is for.
             mass_upkeep: 0,
             light_per_perimeter: 0,
-            // Built, tested, and at zero on the measurement: at 480 — a mass-60 cell with the
-            // library's chloroplast exactly at its own limit — it took `the_scattering` to a
-            // median of one cell and `the_slow_gyre` to none. Capping what a plant can fix is a
-            // cost every plant pays, and it lands on the dimmest worlds first (`docs/ECONOMY.md`
-            // §22).
-            light_per_area: 0,
+            // Economy 5: a plant is limited by the light that falls on its area. At 640 a cell of
+            // mass forty or more with the library's param-60 chloroplast is never bound, and a
+            // young plant of mass thirty fixes four fifths of what its chloroplast could. At 480 —
+            // binding on every plant below mass sixty — it emptied the dim worlds
+            // (`docs/ECONOMY.md` §22.6).
+            light_per_area: 640,
             // Set from `transport_probe::how_dark_does_the_core_have_to_be`. See the field.
             light_occlusion: 0,
             rigidity_gain: 0,

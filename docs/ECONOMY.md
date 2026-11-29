@@ -2593,3 +2593,31 @@ the library. Both worlds were calibrated against economy 1's numbers — `the_sc
 chosen to hold 190 cells "close to the cliff", and holds about twenty-five since economy 2 — and the
 re-measurement this economy asks for is of them: whether they should be re-authored for the economy
 that ships, or kept as the worlds that it cannot sustain.
+
+### 22.6 Economy 5: a plant limited by the light on its area, and the worlds re-measured
+
+Economy 5 is economy 4 with `light_per_area` at 640: a cell of mass forty or more with the
+library's chloroplast is never bound, and a young plant of mass thirty fixes four fifths of what
+its chloroplast could. (At 480, binding on every plant below mass sixty, it emptied the dim worlds —
+22.2.) And the two worlds that died under economy 4 were re-measured, as publishing an economy asks:
+
+- **`the_slow_gyre`'s night, 96 to 256.** Its header asks for night to be "a poor living rather than
+  no living". At 96 that was true of economy 1; under economies 3 and 4 the slide died in every
+  seed, and at 256 it holds 1,350–1,480 cells through the night.
+- **`the_scattering`, left as authored.** It exists to be sparse — about 190 cells, food that has to
+  be found — and under economies 2 to 5 that regime no longer exists: extinct at light 384, a few
+  thousand filter feeders at 416, seven and a half thousand at 512. A world whose cells divide less
+  than once in forty thousand ticks cannot coexist with a lifespan. Making it bright enough to live
+  would make it not the scattering. It is the world this economy cannot sustain, and the goals
+  count it against itself.
+
+`senescence` at 256 was measured with the rest and is not in economy 5: it emptied `seasons` in
+seven seeds of ten, because the cells that overwinter are the poorest on the slide and this form of
+ageing charges the poor first — the fifth measurement to say so.
+
+```text
+                         variety  ranking  eating  hunter  turnover  worlds that die out
+  economy 4               10/10    10/10   10/10   10/10    10/10    scattering 9, slow gyre 10
+  + senescence 256        10/10    10/10   10/10   10/10     9/10    scattering 10, seasons 7
+  economy 5               10/10    10/10   10/10   10/10    10/10    scattering 10, seasons 1
+```

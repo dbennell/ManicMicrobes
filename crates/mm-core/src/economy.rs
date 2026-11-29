@@ -40,7 +40,7 @@ use crate::ruleset::Rules;
 use crate::state_hash::StateHasher;
 
 /// The latest economy, and the one [`Rules::default`] is.
-pub const ECONOMY_VERSION: u16 = 4;
+pub const ECONOMY_VERSION: u16 = 5;
 
 /// The economy mechanism tests are written against.
 ///
@@ -76,6 +76,8 @@ pub const HISTORY: &[(u16, &str, Value)] = &[
     (3, "biology.ecology.crowding_damage", Value::Int(16)),
     // Economy 4: every cell dies of old age at 40,000 ticks. `docs/ECONOMY.md` §22.
     (4, "biology.metabolism.rates.lifespan", Value::Int(0)),
+    // Economy 5: a plant is limited by the light on its area. `docs/ECONOMY.md` §22.6.
+    (5, "biology.metabolism.rates.light_per_area", Value::Int(0)),
 ];
 
 /// The rules of economy `version`, or `None` for a version this engine does not have.
