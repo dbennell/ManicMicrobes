@@ -2621,3 +2621,34 @@ ageing charges the poor first — the fifth measurement to say so.
   + senescence 256        10/10    10/10   10/10   10/10     9/10    scattering 10, seasons 7
   economy 5               10/10    10/10   10/10   10/10    10/10    scattering 10, seasons 1
 ```
+
+### 22.7 Where this was stopped, and the two decisions left open
+
+**Senescence at 64.** Measured nowhere at full length; at 256 it emptied `seasons` (22.6), and every
+strength tried before that emptied a dim world. It stays at zero in economy 5.
+
+**`the_scattering`, re-authored by a different route — measured, not shipped.** Its purpose is a
+sparse slide where food has to be found, and under a lifespan its light cliff cannot hold one
+(22.6). A scarce *mineral* can: phosphorus is needed only by the nucleus, does not diffuse, and
+returns to the water at death, so it caps how many cells can breed without starving them of
+light. At full light, three seeds each, under economy 5 with senescence at 64:
+
+```text
+  phosphorus per square    cells           turnover   notes
+  4096 (as seeded)          —              —          (the light-limited world: extinct)
+  1024                     8,300–8,800      108–142   not sparse; the stalker holds 3–9%
+   256                     7,900–8,900      117–138   not sparse
+    64                     1,070–1,410       29        sparse, five or six strategies
+    16                     1,055–7,500      29–56     one seed escapes the cap
+```
+
+At 64 it is alive, sparse and varied — and its turnover sits at 29, one under the goal's bar,
+because in a well-fed sparse world almost every cell dies of old age and a 40,000-tick lifespan
+puts the floor at about 25. Closing that gap means shortening the lifespan (24,000 emptied
+`seasons`) or moving phosphorus and lifespan against the very goal that would judge them. That
+is calibration against the measurement, and it is where the parameter search was stopped.
+
+So two decisions are left for whoever owns the worlds, not for a sweep: whether `the_scattering`
+becomes a phosphorus-limited world (and the turnover goal's bar is reconsidered for sparse,
+long-lived ones), or stays the light cliff economy 5 cannot sustain; and whether senescence is
+wanted at all now that a lifespan does its job without falling on the poor.
