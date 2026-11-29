@@ -2382,3 +2382,118 @@ make possible, and it is said below.
   cell-ticks and the soup at 14–84: crowding damage at 16 is enough to keep most worlds moving and
   not those. The parameter starving it is `crowding_damage` against `split_pressure` on slides
   where light is uniform and plentiful.
+
+---
+
+## 21. Living without light, and economy 3
+
+### 21.1 What the goals were counting
+
+`heterotroph_probe::what_the_pale_lineages_are` opened up the lineages §20.4's first "lives by
+eating" goal had found living without light. They were **hulks**: in every lineage the cells with
+an active mitochondrion were the cells with an active chloroplast, and the rest — 60 to 80 per cent
+of some lineages — had neither. Old (median age five to six and a half thousand ticks, against a
+generation of about 250), inert, spending an endowment nothing replaces. Every goal that counted
+cells counted them. The goals now count **working cells** only, and a heterotroph is a working cell
+that burns what it did not fix: an active mitochondrion, no active chloroplast — swallowed,
+digested or absorbed, all three are eating.
+
+And `place_community` founded cohorts by SimHash fingerprint, which two different genomes can share:
+`osmotroph.mm` and `sponge.mm` did, and every count for one was the count for both. A light-free
+cohort folded into a plant one can never read as living without light. Two labels are two lineages
+now.
+
+### 21.2 Four ways to live without light, and why none of them did
+
+`heterotroph_probe`, economy 2, each body followed to its death:
+
+| body | eats | what happened | why |
+| --- | --- | --- | --- |
+| `ghoul.mm` | carrion | dead within 2,000 ticks, seeded or introduced | a carrion-eater sees a neighbour die every few thousand ticks; it needs a meal every ninety |
+| devourer (engulfer, no chloroplast) | whole cells | as a built, fed adult, a few dozen meals then dead by 4,000 | a jammed slide divides about once per 24,000 ticks a cell: a vacancy refills too slowly to feed a predator that cannot move |
+| stabber (sentinel, no chloroplast) | whole cells | ate thousands, and dwindled | 644 of 677 born were killed and eaten by their own kind: a spike hits everything in reach |
+| `osmotroph.mm` | dissolved sugar | gone by the first sample | since economy 2 a plant burns everything it fixes and spills almost nothing |
+
+A kin-counting touch reading (would have been ISA 17) was built for the stabber and reverted: it
+turned the cannibalism into starvation, because in a jam a daughter stays beside her mother for
+ever and a mother who will not stab near kin never stabs again. A sessile spike cannot live beside
+its own offspring, whatever it can sense.
+
+### 21.3 The estuary, and the osmotroph that lives in it
+
+Every one of those failures was a want of food *flow*. Every world in the library fed its cells
+light and minerals only, so the only food was what plants made, and a heterotroph's constraint
+bound everywhere at once. `scenarios/the_estuary.ron` is the place where it binds loosest — the
+soup with a river of dissolved sugar along one edge — and getting a lineage to live there found
+four more faults, each by following a cell to its death:
+
+1. **The genome hoarded.** It ate sixty sugar a cycle and divided at the ancestor's threshold; a
+   daughter is born with half her mother's cytoplasm and no organelles, so she inherited a turgor
+   bill and forty units to pay it with. It eats what it can burn now and divides at 255.
+2. **The daughters grew before they could eat.** Growth is automatic and costs energy, and in open
+   water a newborn grew from mass 15 to 230 while her mitochondrion waited for carbon the growth
+   kept taking. The engine is built first now and carbon is eaten sparingly. (A plant's daughter is
+   born into a jam, where growth is frozen, and never finds this out.)
+3. **The river made a dead zone.** It carried sugar and no oxygen, and the cells living on it used
+   the oxidant up and starved holding food they could not burn — what an over-fed river mouth does
+   in the world. The river carries oxygen too now.
+4. **The bay started empty.** The river took thousands of ticks to reach most of it, and in three
+   seeds of ten no founder landed close enough. It starts as a river that has always been flowing
+   leaves it.
+
+Alone with plants, the osmotroph then holds 252 working cells, a quarter of the bay, steady to
+t=60,000. In the full community it is also prey — where an armed lineage thrives, it is smaller.
+
+### 21.4 The goals, and the dial that will not satisfy all five
+
+The nine-world goals on economy 2 with the estuary, ten seeds by 60,000 ticks, counted by working
+cells:
+
+```text
+  more than one way to live      10 of 10
+  the ranking differs by world    7 of 10
+  something lives by eating       7 of 10     osmotroph.mm in the estuary; 0 of 10 before it
+  a hunter holds its own         10 of 10
+  the slide turns over            5 of 10     the open water is a near-photograph in nine seeds,
+                                              and the estuary the second one in four
+```
+
+The estuary cost the turnover goal: a fed, lit, still bay jams like the soup. Five things were
+tried, each over ten seeds, and **none was shipped**, because each traded one goal for another:
+
+```text
+                                   ranking   eating   turnover
+  economy 2 + estuary (ships)       7/10      7/10      5/10
+  crowding damage 40                3/10     10/10      5/10
+  crowding damage 48                3/10     10/10      8/10
+  crowding damage 64                3/10     10/10     10/10
+  light occlusion 32 (eight worlds) 2/10       —        9/10
+  a tidal estuary                     —     worse       worse   (filter feeders take the bay)
+  a turbid estuary (light 512/384)    —        —        worse   (osmotrophs 80%, nothing dies)
+```
+
+**The finding: along the crowding-damage dial, turnover and the ranking pull against each other.**
+A cheap jam is what keeps `the_lean_water` a filter feeder's world — sponges sit in place and are
+the first thing a jam cost charges — and it leaves the calm, rich worlds frozen. A dear jam turns
+every world over, lets the osmotroph hold the estuary in every seed and the hunters thrive, and hands
+the plant one world too many: in every seed that failed at 64, the plant won seven of nine where the
+goal allows six. Economy 2 stays published, because the ranking goal is the one that asks the
+question this project was rebuilt to answer — whether the winners are anything but plants.
+
+That is where the parameter search was stopped, deliberately. Crowding damage 64 with a mildly
+turbid estuary (light 768) turned the bay over in every seed and had the sentinel winning it in four,
+and was still short on the ranking; going on from there would have been tuning a world until a goal
+passed, which `CLAUDE.md` says not to do. What would actually resolve it is a mechanism rather than a
+number: a turnover cost that does not fall on sessile filter feeders first, or a way for the open
+water — the one world that is a near-photograph in every economy tried — to stop jamming.
+
+### 21.5 What is still missing
+
+- **The roaming hunter.** `stalker.mm` holds ground in almost no bout. A roamer needs a world sparse
+  enough to search and rich enough to feed it; nothing in the library is between the soup and
+  `the_scattering`'s cliff.
+- **A predator that lives without light.** The osmotroph eats what is dissolved; nothing yet makes
+  a living by catching other cells with no light income of its own. 21.2 says why the sessile ones
+  cannot, and a motile one has not been written against economy 2's mitochondrion.
+- **The open water** settles near a photograph under every economy tried.
+- **Turnover without a uniform cost** — 21.4.
