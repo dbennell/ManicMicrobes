@@ -79,6 +79,11 @@
         // young world is mostly locked up, and unlocking it is what the organelle is for.
         Uniform(chemical: 16, per_square: 245760),
         Uniform(chemical: 7, per_square: 20480),
+        // The bay as a river that has always been flowing leaves it: dissolved sugar already in
+        // the water, not only at the inflow. Starting from empty water asked a founder to
+        // survive until the river's front reached it, and in three seeds of ten no founder
+        // landed close enough — the lineage died before the world it was put in existed.
+        Uniform(chemical: 8, per_square: 8192),
     ],
     barriers: [],
 )

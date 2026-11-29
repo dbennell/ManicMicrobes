@@ -225,9 +225,13 @@ fn bouts() -> &'static [Bout] {
     BOUTS.get_or_init(|| {
         let ticks = common::env_usize("MM_GOAL_TICKS", 60_000) as u64;
         let seeds = common::env_usize("MM_GOAL_SEEDS", SEEDS.len()).min(SEEDS.len());
+        // `MM_GOAL_WORLDS=a.ron,b.ron`: a quick look at some worlds. Not a result — the goals are
+        // asked of all of them.
+        let only = std::env::var("MM_GOAL_WORLDS").ok();
         let jobs: Vec<(&'static str, u64)> = SEEDS[..seeds]
             .iter()
             .flat_map(|s| WORLDS.iter().map(move |w| (*w, *s)))
+            .filter(|(w, _)| only.as_deref().is_none_or(|o| o.split(',').any(|x| x == *w)))
             .collect();
         let lib = library();
         let next = AtomicUsize::new(0);
