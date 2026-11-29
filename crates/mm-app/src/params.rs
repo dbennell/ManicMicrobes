@@ -449,6 +449,16 @@ pub const FIELDS: &[Field] = &[
         note: "energy each unit of repair costs. A cell that cannot pay cannot mend",
     },
     Field {
+        path: "metabolism.rates.lifespan",
+        label: "lifespan",
+        group: Group::Metabolism,
+        unit: Unit::Count,
+        note: "the age, in ticks, at which a cell dies however well it is doing; zero for none. \
+               Unlike senescence it does not ask what the cell can afford, so it ends the rich \
+               and the rigid as surely as the poor. A lineage lives on through daughters, who \
+               start young",
+    },
+    Field {
         path: "metabolism.rates.senescence",
         label: "senescence",
         group: Group::Metabolism,

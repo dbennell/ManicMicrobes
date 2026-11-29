@@ -328,6 +328,17 @@ pub struct MetabolicRates {
     ///
     /// Zero reproduces the engine before it existed.
     pub senescence: i32,
+    /// The age, in ticks, at which a cell dies however well it is doing. Zero for none.
+    ///
+    /// The form of ageing that does not ask what a cell can afford. `senescence` above makes wear
+    /// grow with age and lets a cell pay to mend it, so its cost falls on the poor first — and in a
+    /// dim world every cell is poor, which is why it emptied the dim worlds at every strength
+    /// measured (`docs/ECONOMY.md` §20). And a cell that can always pay never dies of it: the
+    /// thick-walled marbles of `the_marbles` and the well-fed sleepers of `the_short_night` sat
+    /// for 60,000 ticks without a death (§22). A lifespan ends them all alike. Age is ticks since
+    /// birth, so a mother ages and her daughters start at nothing — a lineage lives on through
+    /// them, as long as it divides at least once a lifetime.
+    pub lifespan: u32,
 
     /// The cost of being alive at all, `Q10` energy per tick, before any organelle is paid
     /// for.
@@ -703,6 +714,7 @@ impl Default for MetabolicRates {
             // membrane's damage *tolerance* instead, which is a stock and has room to spare.
             background_damage: 4,
             senescence: 0,
+            lifespan: 0,
             // About the same again as a bare membrane's own upkeep, so merely existing costs
             // roughly twice what it did and a working cell barely feels it.
             //
@@ -1656,7 +1668,8 @@ impl Metabolism {
             // why membrane investment is a real trade-off and not just a number: it is
             // the cell's tolerance for its own chemistry.
             let tolerance = q10(slots[0].param as i32).max(q10(1));
-            if (*damage) > tolerance {
+            // Old age, which no repair bill buys off. See `MetabolicRates::lifespan`.
+            if (*damage) > tolerance || (self.rates.lifespan > 0 && *age >= self.rates.lifespan) {
                 fate.poisoned = true;
                 report.poisoned = report.poisoned.saturating_add(1);
             }

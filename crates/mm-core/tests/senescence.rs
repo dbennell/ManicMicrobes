@@ -69,6 +69,10 @@ fn wear_starts_at_nothing_and_grows_with_age() {
 /// A lone lit cell that cannot divide, run until it dies or `limit` ticks pass. Returns the tick
 /// it died at.
 fn lifespan(senescence: i32, rich: bool, limit: u64) -> Option<u64> {
+    lifespan_with(senescence, 0, rich, limit)
+}
+
+fn lifespan_with(senescence: i32, max_age: u32, rich: bool, limit: u64) -> Option<u64> {
     let mut world = World::new(Scenario {
         name: "old age".to_string(),
         seed: 5,
@@ -80,6 +84,7 @@ fn lifespan(senescence: i32, rich: bool, limit: u64) -> Option<u64> {
     .expect("world");
     let mut b = BiologyConfig::reference();
     b.metabolism.rates.senescence = senescence;
+    b.metabolism.rates.lifespan = max_age;
     world.set_biology(b);
     let genome = world
         .genomes()
@@ -139,4 +144,15 @@ fn the_poor_fall_behind_first() {
         "a cell earning a fifth as much lived {poor} ticks against the rich one's {rich}; \
          lifespan should follow earnings"
     );
+}
+
+#[test]
+fn a_lifespan_ends_the_rich_and_the_poor_alike() {
+    // No senescence at all: only the lifespan can end these cells, and it ends both at it.
+    let rich = lifespan_with(0, 5_000, true, 20_000).expect("the rich cell outlived its lifespan");
+    let poor = lifespan_with(0, 5_000, false, 20_000).expect("the poor cell outlived its lifespan");
+    assert!((5_000..=5_100).contains(&rich), "the rich cell died at {rich}");
+    assert!((5_000..=5_100).contains(&poor), "the poor cell died at {poor}");
+    // And off, nothing changes.
+    assert_eq!(lifespan_with(0, 0, true, 20_000), None);
 }
