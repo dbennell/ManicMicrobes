@@ -33,6 +33,17 @@
     current: Rotational(strength: 64),
     fluid_interval: 1,
 
+    // The existence proof, seeded. This world and `the_black_smoker.ron` are the only two in the
+    // library where the autotroph finishes at **zero** — not because light is contested but
+    // because it is genuinely absent past the disc, so the chloroplast every genome carries
+    // earns nothing and a lysosome is the only income there is. It shipped holding a lone
+    // ancestor, which is the one inhabitant that cannot demonstrate it.
+    inhabitants: [
+        (genome: "ancestor.mm", count: 12),
+        (genome: "scavenger.mm", count: 12),
+        (genome: "sponge.mm", count: 8),
+    ],
+
     seeding: [
         Uniform(chemical: 11, per_square: 409600),
         // The carbonate system (`docs/CHEMISTRY.md` §11). Carbonate matched to the dissolved

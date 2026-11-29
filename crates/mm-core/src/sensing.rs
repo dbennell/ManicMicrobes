@@ -266,6 +266,13 @@ pub struct SensorContext<'a> {
     /// the scan is a square of side `2 * range + 1`, and a chemosensor has no business paying
     /// for one.
     pub glow: [ChemReading; crate::organelle::OrganelleType::EM_BANDS],
+    /// The same, from the far-sight lattice rather than from a scan (ISA 16).
+    ///
+    /// Supplied on the same terms as `glow` and read from `glow::GlowField`, which is built by
+    /// the pass that clears `emission` and costs no traversal of its own. Default — all zeros —
+    /// when `EcologyConfig::far_sight.blocks` is zero, which is what every world written before
+    /// ISA 16 has and is indistinguishable to a genome from a slide with nothing glowing on it.
+    pub far: [ChemReading; crate::organelle::OrganelleType::EM_BANDS],
     /// How much of the cell is behind a shell, `Q10`.
     ///
     /// A whole-cell sum, so it cannot be worked out from the one organelle being read — several
@@ -289,6 +296,7 @@ pub fn read_sensor(organelle: &Organelle, index: i16, ctx: SensorContext<'_>) ->
         cell_key,
         touch,
         glow,
+        far,
         shell_cover,
     } = ctx;
     if !organelle.is_active() {
@@ -314,8 +322,16 @@ pub fn read_sensor(organelle: &Organelle, index: i16, ctx: SensorContext<'_>) ->
             // anyway, `ReservedB` being `drifter_blind.mm`'s deliberately blind control.
             //
             // Appended, so 0, 1 and 2 still mean what they have always meant and only the
-            // indices that used to wrap have changed.
-            Some(match (index as u16) % 9 {
+            // indices that used to wrap have changed. **Appended a second time in ISA 16**, on
+            // the same terms: 0 through 8 are untouched and 9 through 14 are the far sense, which
+            // used to wrap onto 0 through 5.
+            //
+            // Near and far on one organelle rather than two, because they are one organ: a
+            // photosensor detects electromagnetic radiation, and how sharply it resolves the
+            // direction is a property of the reading and not of a second eye. It also keeps the
+            // *choice* free — a genome that only ever reads 3..8 pays nothing for the far sense
+            // existing, since the lattice is built whether or not anybody looks at it.
+            Some(match (index as u16) % 15 {
                 // All three at `SENSE_GAIN`, so a level and its gradients are one unit system.
                 // Full daylight reads 256 and the darkest shipped night reads 24.
                 0 => visible_fine(sense_light(substrate, x, y).concentration),
@@ -331,7 +347,16 @@ pub fn read_sensor(organelle: &Organelle, index: i16, ctx: SensorContext<'_>) ->
                 5 => sat_i16(glow[0].gradient_y),
                 6 => sat_i16(glow[1].concentration),
                 7 => sat_i16(glow[1].gradient_x),
-                _ => sat_i16(glow[1].gradient_y),
+                8 => sat_i16(glow[1].gradient_y),
+                // The far sense, in the same units and the same order, so the four instructions
+                // that steer by the near gradient steer by this one unchanged. See
+                // `crate::glow::GlowField::reading`.
+                9 => sat_i16(far[0].concentration),
+                10 => sat_i16(far[0].gradient_x),
+                11 => sat_i16(far[0].gradient_y),
+                12 => sat_i16(far[1].concentration),
+                13 => sat_i16(far[1].gradient_x),
+                _ => sat_i16(far[1].gradient_y),
             })
         }
         OrganelleType::PhSensor => {

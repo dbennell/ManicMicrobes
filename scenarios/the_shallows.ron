@@ -50,6 +50,15 @@
     current: Still,
     fluid_interval: 1,
 
+    // Light that is worth having in one place and not another, with something on the slide that
+    // can tell the difference. The regime matrix puts the hunter at 194 permille here, its
+    // second-best world under default rules.
+    inhabitants: [
+        (genome: "ancestor.mm", count: 16),
+        (genome: "sentinel.mm", count: 8),
+        (genome: "scavenger.mm", count: 8),
+    ],
+
     // The soup's chemistry exactly: this slide varies light and only light.
     seeding: [
         Uniform(chemical: 11, per_square: 409600),

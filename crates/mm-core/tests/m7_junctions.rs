@@ -66,7 +66,7 @@ fn petri(seed: u64, size: u32) -> Scenario {
                 per_square: (q10(400)) / 53,
             },
         ],
-        ..Scenario::default()
+        ..common::scenario()
     }
 }
 
@@ -78,7 +78,7 @@ fn still_world(size: u32) -> World {
     let mut world = World::new(petri(1, size)).expect("world");
     world.set_biology(BiologyConfig {
         mutation: MutationRates::none(),
-        ..BiologyConfig::default()
+        ..common::biology()
     });
     world
 }
@@ -237,7 +237,7 @@ fn cost_of_join(joiner_key: u8, target_key: u8) -> i32 {
 
 #[test]
 fn acceptance_a_matching_key_is_cheap_and_a_mismatch_costs_the_penalty() {
-    let config = mm_core::junction::JunctionConfig::default();
+    let config = mm_core::junction::JunctionConfig::reference();
 
     let consensual = cost_of_join(11, 11);
     let forced = cost_of_join(11, 77);
@@ -262,7 +262,7 @@ fn acceptance_a_matching_key_is_cheap_and_a_mismatch_costs_the_penalty() {
 fn a_clonal_colony_assembles_almost_for_free() {
     // SPEC §8.2's first claim: the bootstrap problem for multicellularity dissolves because
     // clonal cells cooperate by default. Eight clones joining costs eight base costs.
-    let config = mm_core::junction::JunctionConfig::default();
+    let config = mm_core::junction::JunctionConfig::reference();
     let mut world = still_world(32);
     let ids: Vec<CellId> = (0..8)
         .map(|k| place(&mut world, 6 + k, 10, 11, &[0x2E; 4]))
@@ -557,7 +557,7 @@ fn acceptance_a_parasite_with_the_right_key_infects_cheaply() {
         infected,
         "the parasite joined but never wrote into its host; INJECT is not reaching"
     );
-    let config = mm_core::junction::JunctionConfig::default();
+    let config = mm_core::junction::JunctionConfig::reference();
     assert!(
         spent < config.join_base_cost * 8,
         "a consensual infection cost {spent}, which is not cheap"
@@ -567,7 +567,7 @@ fn acceptance_a_parasite_with_the_right_key_infects_cheaply() {
 #[test]
 fn acceptance_a_parasite_with_the_wrong_key_pays_the_penalty() {
     let (joined, spent, infected) = infect(33, 99, q10(4_000));
-    let config = mm_core::junction::JunctionConfig::default();
+    let config = mm_core::junction::JunctionConfig::reference();
     eprintln!("wrong key: joined {joined}, spent {spent}, host rewritten {infected}");
     assert!(
         joined,
@@ -602,7 +602,7 @@ fn acceptance_an_under_resourced_parasite_fails() {
 fn a_failed_join_leaks_nothing_about_the_key() {
     // SPEC §8.2's probe semantics. A failed `JOIN` must return one bit, or the key is
     // hill-climbable in about seven probes and parasitism is trivial.
-    let config = mm_core::junction::JunctionConfig::default();
+    let config = mm_core::junction::JunctionConfig::reference();
     assert!(
         !config.probe_leaks_distance,
         "probe_leaks_distance is on by default; the key space is hill-climbable"
@@ -661,88 +661,91 @@ fn the_solver_does_a_bounded_amount_of_work() {
 #[test]
 #[ignore = "long open-ended run across 10 seeds; --release --ignored"]
 fn acceptance_differentiation_emerges() {
-    let ticks = common::env_usize("MM_M7_TICKS", 200_000) as u64;
-    let seeds = [1u64, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-    let bytes = assemble("ancestor.mm");
-    let mut found = 0;
+    // A goal: asked of the economy that ships, not the reference.
+    common::with_latest(|| {
+        let ticks = common::env_usize("MM_M7_TICKS", 200_000) as u64;
+        let seeds = [1u64, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+        let bytes = assemble("ancestor.mm");
+        let mut found = 0;
 
-    for seed in seeds {
-        let mut world = World::new(petri(seed, 96)).expect("world");
-        world.set_biology(BiologyConfig {
-            mutation: MutationRates::default(),
-            ..BiologyConfig::default()
-        });
-        for k in 0..16u32 {
-            let g = world.genomes().intern(bytes.clone()).expect("genome");
-            let id = world.spawn_cell(CellSeed {
-                x: pos((8 + (k % 4) * 20) as i32),
-                y: pos((8 + (k / 4) * 20) as i32),
-                mass: q10(30),
-                energy: q10(400),
-                membrane: 24,
-                key: 11,
-                badge: 0,
-                species: 0,
-                parent: CellId::NONE,
-                birth_tick: 0,
-                genome: g,
+        for seed in seeds {
+            let mut world = World::new(petri(seed, 96)).expect("world");
+            world.set_biology(BiologyConfig {
+                mutation: common::mutation(),
+                ..common::biology()
             });
-            if let Some(i) = world.cells_mut().index(id) {
-                let cells = world.cells_mut();
-                cells.slots_mut(i)[1] = Organelle::finished(OrganelleType::Nucleus, 40);
-                cells.slots_mut(i)[2] = Organelle::finished(OrganelleType::Mitochondrion, 50);
-                cells.slots_mut(i)[3] = Organelle::finished(OrganelleType::Chloroplast, 60);
-                cells.interior_mut(i)[11] = q10(40);
-                cells.interior_mut(i)[14] = q10(40);
+            for k in 0..16u32 {
+                let g = world.genomes().intern(bytes.clone()).expect("genome");
+                let id = world.spawn_cell(CellSeed {
+                    x: pos((8 + (k % 4) * 20) as i32),
+                    y: pos((8 + (k / 4) * 20) as i32),
+                    mass: q10(30),
+                    energy: q10(400),
+                    membrane: 24,
+                    key: 11,
+                    badge: 0,
+                    species: 0,
+                    parent: CellId::NONE,
+                    birth_tick: 0,
+                    genome: g,
+                });
+                if let Some(i) = world.cells_mut().index(id) {
+                    let cells = world.cells_mut();
+                    cells.slots_mut(i)[1] = Organelle::finished(OrganelleType::Nucleus, 40);
+                    cells.slots_mut(i)[2] = Organelle::finished(OrganelleType::Mitochondrion, 50);
+                    cells.slots_mut(i)[3] = Organelle::finished(OrganelleType::Chloroplast, 60);
+                    cells.interior_mut(i)[11] = q10(40);
+                    cells.interior_mut(i)[14] = q10(40);
+                }
             }
-        }
-        world.adopt_current_contents_as_baseline();
+            world.adopt_current_contents_as_baseline();
 
-        let mut best_cluster = 0u32;
-        let mut differentiated = false;
-        for _ in 0..(ticks / 1_000).max(1) {
-            world.run(1_000);
-            if world.cells().is_empty() {
-                break;
-            }
-            let clusters: Vec<(usize, u32)> = {
-                let components = world.components();
-                components.clusters(8)
-            };
-            for (root, size) in clusters {
-                best_cluster = best_cluster.max(size);
-                let kinds = {
-                    let cells_ptr = world.cells() as *const _;
-                    // Safe: `distinct_loadouts` reads the arena and mutates only the
-                    // components' own path-compression scratch.
-                    let cells: &mm_core::CellArena = unsafe { &*cells_ptr };
-                    junction::distinct_loadouts(cells, world.components(), root)
+            let mut best_cluster = 0u32;
+            let mut differentiated = false;
+            for _ in 0..(ticks / 1_000).max(1) {
+                world.run(1_000);
+                if world.cells().is_empty() {
+                    break;
+                }
+                let clusters: Vec<(usize, u32)> = {
+                    let components = world.components();
+                    components.clusters(8)
                 };
-                if kinds >= 2 {
-                    differentiated = true;
+                for (root, size) in clusters {
+                    best_cluster = best_cluster.max(size);
+                    let kinds = {
+                        let cells_ptr = world.cells() as *const _;
+                        // Safe: `distinct_loadouts` reads the arena and mutates only the
+                        // components' own path-compression scratch.
+                        let cells: &mm_core::CellArena = unsafe { &*cells_ptr };
+                        junction::distinct_loadouts(cells, world.components(), root)
+                    };
+                    if kinds >= 2 {
+                        differentiated = true;
+                        break;
+                    }
+                }
+                if differentiated {
                     break;
                 }
             }
+            eprintln!("seed {seed}: largest cluster {best_cluster}, differentiated {differentiated}");
             if differentiated {
-                break;
+                found += 1;
             }
         }
-        eprintln!("seed {seed}: largest cluster {best_cluster}, differentiated {differentiated}");
-        if differentiated {
-            found += 1;
-        }
-    }
 
-    // The milestone says a failure here is diagnostic, not a blocker — so the number is
-    // reported whatever it is, and the assertion says which parameter to look at.
-    eprintln!("differentiation appeared in {found} of 10 seeds");
-    assert!(
-        found >= 3,
-        "differentiated clusters appeared in only {found} of 10 seeds. The ancestor has no \
-         `JOIN` in it, so every junction in this run had to be invented by mutation before \
-         differentiation could even begin — look at whether clusters form at all before \
-         looking at whether they differentiate."
-    );
+        // The milestone says a failure here is diagnostic, not a blocker — so the number is
+        // reported whatever it is, and the assertion says which parameter to look at.
+        eprintln!("differentiation appeared in {found} of 10 seeds");
+        assert!(
+            found >= 3,
+            "differentiated clusters appeared in only {found} of 10 seeds. The ancestor has no \
+             `JOIN` in it, so every junction in this run had to be invented by mutation before \
+             differentiation could even begin — look at whether clusters form at all before \
+             looking at whether they differentiate."
+        );
+    })
 }
 
 // ---------------------------------------------------------------------------------------

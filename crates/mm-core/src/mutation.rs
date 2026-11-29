@@ -304,7 +304,7 @@ mod tests {
     fn duplication_is_never_absent_from_the_default_set() {
         // CLAUDE.md: do not ship a mutation set without duplication. It is the principal
         // engine of novelty; without it evolution can only refine what already exists.
-        let d = MutationRates::default();
+        let d = MutationRates::reference();
         assert!(d.duplication > 0, "duplication must be present");
         assert!(d.max_segment > 0, "and must be able to copy something");
         assert!(!d.is_off());
@@ -349,7 +349,7 @@ mod tests {
     fn mutation_is_a_pure_function_of_the_draw_context() {
         // I1: two cells dividing in the same tick must not perturb one another, whatever
         // order they are scheduled in.
-        let rates = MutationRates::default();
+        let rates = MutationRates::reference();
         let base: Vec<u8> = (0..300u16).map(|i| (i % 251) as u8).collect();
         for seed in 0..50u64 {
             let mut a = base.clone();
@@ -367,7 +367,7 @@ mod tests {
         // mutation can break is the length bound.
         let rates = MutationRates {
             max_segment: 4096,
-            ..MutationRates::default()
+            ..MutationRates::reference()
         };
         for seed in 0..2_000u64 {
             let n = 1 + (seed as usize % 500);
@@ -477,7 +477,7 @@ mod tests {
     fn copy_fidelity_buys_accuracy() {
         // The trade-off that makes mutation rate an evolvable trait: a cell that invests in
         // its nucleus copies more accurately.
-        let rates = MutationRates::default();
+        let rates = MutationRates::reference();
         let sloppy = copy_error_rate(&rates, 0);
         let careful = copy_error_rate(&rates, crate::fixed::Q10_ONE);
         let middling = copy_error_rate(&rates, crate::fixed::Q10_ONE / 2);
@@ -493,7 +493,7 @@ mod tests {
     fn copy_errors_flip_one_bit_and_happen_at_about_the_stated_rate() {
         let rates = MutationRates {
             copy_error_max: RATE_SCALE / 4,
-            ..MutationRates::default()
+            ..MutationRates::reference()
         };
         let rate = copy_error_rate(&rates, 0);
         let mut errors = 0;
@@ -525,7 +525,7 @@ mod tests {
 
     #[test]
     fn rates_round_trip_through_ron() {
-        let r = MutationRates::default();
+        let r = MutationRates::reference();
         let back: MutationRates = ron::from_str(&ron::to_string(&r).unwrap()).unwrap();
         assert_eq!(back, r);
     }

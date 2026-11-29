@@ -66,7 +66,7 @@ fn arm(current: CurrentField, cilium_power: i16) -> Arm {
             width: SIDE,
             height: 2,
         }],
-        ..Scenario::default()
+        ..Scenario::reference()
     })
     .expect("world");
 

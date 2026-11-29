@@ -409,6 +409,7 @@ fn describe(path: &Path, e: &ScenarioError) -> FileError {
         ScenarioError::Substrate(m) => format!("{name} describes a slide that cannot exist: {m:?}"),
         // Its own message already names the path, and the path is the whole diagnosis.
         ScenarioError::BadPath(_) => format!("{name}: {e}"),
+        ScenarioError::EconomyUnknown { .. } => format!("{name}: {e}"),
     })
 }
 
@@ -630,7 +631,7 @@ pub fn scenario_ron(scenario: &Scenario, delta: bool) -> Result<String, FileErro
             .map_err(|e| FileError::Scenario(format!("cannot write this scenario out: {e}")));
     }
     let base = ruleset_library()
-        .baseline(&scenario.ruleset)
+        .baseline_under(&scenario.ruleset, scenario.economy)
         .map_err(|e| FileError::Scenario(format!("cannot write a delta: {e}")))?;
     scenario
         .to_ron_sparse(&base)
@@ -819,7 +820,7 @@ mod tests {
     /// `petri_of` is written in terms of this type rather than repeating its own literals.
     #[test]
     fn the_default_world_seeds_every_ingredient_the_catalogue_needs() {
-        let catalogue = mm_core::OrganelleCatalogue::default();
+        let catalogue = mm_core::OrganelleCatalogue::reference();
         let recipe = NewWorld::default().scenario().seeding;
         // Every entry has to be one this test understands, or it could pass by ignoring the one
         // that mattered. A non-uniform seeding is a legal thing for the sheet to grow, and if it
@@ -1011,7 +1012,7 @@ mod tests {
         let dir = std::env::temp_dir().join("mm-ruleset-save-test");
         let _ = std::fs::remove_dir_all(&dir);
 
-        let base = mm_core::ruleset::Rules::default();
+        let base = mm_core::economy::reference();
         let mut moved = base.clone();
         moved.biology.metabolism.rates.light_occlusion = 128;
         moved.biology.division_energy = 4_096;
@@ -1032,7 +1033,11 @@ mod tests {
         library
             .insert("lean_light", &std::fs::read_to_string(&path).expect("read"))
             .expect("the file it just wrote should parse");
-        assert_eq!(library.rules("lean_light").expect("resolve"), moved);
+        // Resolved over the same base the diff was taken against.
+        assert_eq!(
+            library.rules_over("lean_light", base).expect("resolve"),
+            moved
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -71,6 +71,26 @@ pub struct BiologyReport {
     pub torn: u32,
     /// Divisions refused because the parent could not pay.
     pub failed_splits: u32,
+    /// Why they were refused, split three ways.
+    ///
+    /// These do **not** sum to `failed_splits`, and the gap is meaningful: a cell whose `SPLIT`
+    /// found no daughter buffer at all, or an empty one, is refused before any of these three
+    /// gates is consulted. `failed_splits` minus the three is that case — a genome that asked to
+    /// divide without having copied anything.
+    ///
+    /// A count with no reason on it cannot answer the question anybody actually has, which is
+    /// whether a lineage that has stopped multiplying is *poor*, *small* or *wedged*. Those want
+    /// three different fixes and two of them are genome-side, so guessing between them by
+    /// switching engine defaults off one at a time is both slow and unsound — `try_split` has
+    /// taken a `&mut BiologyReport` and discarded it since it was written, and this is what it
+    /// was threaded for.
+    ///
+    /// Per tick and per slide, like every other field here: attributing a refusal to a lineage
+    /// means censusing the cell it happened to, which is a caller's job.
+    pub split_no_energy: u32,
+    pub split_no_mass: u32,
+    /// Refused by [`BiologyConfig::split_pressure`]: there was nowhere to put the daughter.
+    pub split_wedged: u32,
     /// Junctions formed this tick, split by whether the key matched (SPEC §8.2).
     pub junctions_consensual: u32,
     pub junctions_forced: u32,
@@ -117,6 +137,19 @@ pub struct CellHost<'a> {
     /// to pay for six of them; it now pays for one. See the note at the read site for why a memo
     /// here is legal where a shared one would not be.
     glow: [Option<crate::sensing::ChemReading>; crate::organelle::OrganelleType::EM_BANDS],
+    /// The far-sight lattice and how far to read it — see [`crate::glow::GlowField`].
+    ///
+    /// A borrow rather than a copy, because unlike `em_range` this is a *field* and not a number.
+    /// It is read-only here for the same reason everything else on a host is: no cell writes
+    /// shared state, and the lattice was finished a phase ago.
+    /// `None` where there is no far sense to read — every caller that is not the execute phase,
+    /// and every world with `far_sight.blocks` at zero.
+    far_field: Option<&'a crate::glow::GlowField>,
+    far_sight: crate::glow::GlowConfig,
+    /// The far readings already taken this tick, memoised exactly as `glow` is and for the same
+    /// reason — a genome reading a concentration and both gradients should pay for one walk of
+    /// the blocks, not three.
+    far: [Option<crate::sensing::ChemReading>; crate::organelle::OrganelleType::EM_BANDS],
     /// Which reactions this world offers, so a mitochondrion's reading can be about the
     /// substrate *it* burns rather than about chemical 8 (M10.3).
     chemistry: crate::organelle::MetabolicChemistry,
@@ -197,6 +230,13 @@ impl<'a> CellHost<'a> {
             chemistry,
             crowding,
             glow: [None; crate::organelle::OrganelleType::EM_BANDS],
+            // Off unless a caller opts in with `with_far_sight`. Left out of `new` on purpose:
+            // its signature is already eight arguments and is reached through the public
+            // `read_organelle`, so a second lattice parameter would land on every caller that
+            // has no lattice to give it.
+            far_field: None,
+            far_sight: crate::glow::GlowConfig { stride: 8, blocks: 0 },
+            far: [None; crate::organelle::OrganelleType::EM_BANDS],
         }
     }
 
@@ -257,8 +297,19 @@ pub fn radius(cells: &CellArena, i: usize) -> i32 {
 /// How much of any one chemical a cell can hold.
 #[must_use]
 pub fn interior_capacity(cells: &CellArena, i: usize) -> i32 {
+    interior_capacity_of(cells.slots(i))
+}
+
+/// The same, from a loadout rather than from an arena index.
+///
+/// `metabolism::cell_step` works on borrowed slices and has no arena to index, but it needs this
+/// bound: catabolism moves structural matter *into* the cytoplasm, so it has to know what the
+/// cytoplasm can still hold. Split rather than duplicated — two definitions of how much a cell
+/// can carry is exactly the kind of pair that drifts.
+#[must_use]
+pub fn interior_capacity_of(slots: &[Organelle]) -> i32 {
     let mut capacity = BASE_INTERIOR_CAPACITY;
-    for o in cells.slots(i) {
+    for o in slots {
         if !o.is_active() {
             continue;
         }
@@ -404,6 +455,25 @@ pub fn nucleus_capacity(cells: &CellArena, i: usize) -> usize {
         }
     }
     total
+}
+
+impl<'a> CellHost<'a> {
+    /// Give this host the far-sight lattice, so a photosensor's readings 9..14 mean something.
+    ///
+    /// Separate from [`CellHost::new`] because only the execute phase has a lattice to give —
+    /// `read_organelle` exists so a test or the inspector can ask what a genome *would* see, and
+    /// those callers have no world-level scratch in hand. A host without one reads zeros there,
+    /// which is what a slide with the far sense switched off looks like anyway.
+    #[must_use]
+    pub fn with_far_sight(
+        mut self,
+        field: &'a crate::glow::GlowField,
+        sight: crate::glow::GlowConfig,
+    ) -> Self {
+        self.far_field = Some(field);
+        self.far_sight = sight;
+        self
+    }
 }
 
 impl Host for CellHost<'_> {
@@ -583,6 +653,28 @@ impl Host for CellHost<'_> {
                 } else {
                     Default::default()
                 };
+                // The far sense, on the same terms: only for a photosensor, only for the band
+                // being asked about, and memoised so three readings cost one walk of the blocks.
+                let far = if let (OrganelleType::Photosensor, Some(field), true) = (
+                    o.kind,
+                    self.far_field,
+                    (idx as u16) % 15 >= 9 && self.far_sight.blocks > 0,
+                ) {
+                    let band = usize::from((idx as u16) % 15 >= 12);
+                    let reading = match self.far[band] {
+                        Some(cached) => cached,
+                        None => {
+                            let r = field.reading(sx, sy, band, self.far_sight.blocks);
+                            self.far[band] = Some(r);
+                            r
+                        }
+                    };
+                    let mut both = <[crate::sensing::ChemReading; 2]>::default();
+                    both[band] = reading;
+                    both
+                } else {
+                    Default::default()
+                };
                 crate::sensing::read_sensor(
                     &o,
                     idx,
@@ -594,6 +686,7 @@ impl Host for CellHost<'_> {
                         cell_key: self.cells.id_at(self.slot).ordering_key(),
                         touch,
                         glow,
+                        far,
                         // Only a shell reads it, so only a shell pays for the sum — the same
                         // argument `touch` and `glow` are gated on just above.
                         shell_cover: if o.kind == OrganelleType::Shell {
@@ -941,6 +1034,15 @@ pub struct BiologyConfig {
     ///
     /// Zero switches the check off, which is what a scenario studying unbounded growth wants.
     pub split_pressure: i32,
+    /// The chloroplast a seeded founder is handed, as its `param`; zero hands none.
+    ///
+    /// A founder is given a finished body so that bootstrapping from a bare membrane is not
+    /// something every run has to survive first. That body used to include a chloroplast whatever
+    /// the genome said, so every lineage on every slide started as a plant — a predator authored
+    /// to hunt was an autotroph carrying luggage, and the census could not tell them apart
+    /// (`docs/ZOO.md` §3). At zero a founder that wants to photosynthesise builds its own, which
+    /// every shipped genome that means to already does.
+    pub founder_chloroplast: u8,
     /// How much of a crowded cell's separation is shared out among the contacts asking for it,
     /// `Q10`. Zero sums them, `Q10_ONE` averages them.
     ///
@@ -1004,6 +1106,7 @@ impl crate::state_hash::StateHash for BiologyConfig {
         h.i32(self.division_matter);
         h.i32(self.division_energy);
         h.i32(self.split_pressure);
+        h.u8(self.founder_chloroplast);
         h.i32(self.max_mass);
         h.i32(self.separation_relax);
         h.u64(self.structural_chemical as u64);
@@ -1025,11 +1128,15 @@ impl crate::state_hash::StateHash for BiologyConfig {
         h.i32(e.spike_upkeep);
         h.i32(e.carrion_fraction);
         h.i32(e.engulf_ratio);
+        h.i32(e.engulf_crowd_relief);
+        h.i32(e.engulf_ratio_floor);
+        h.u8(u8::from(e.kill_feeds_killer));
         h.i32(e.engulf_energy);
         h.i32(e.engulf_charge_recovery);
         h.i32(e.engulf_efficiency);
         h.i32(e.permeability_rate);
         h.i32(e.bleed_rate);
+        h.i32(e.spike_draw);
         h.i32(e.bleed_threshold);
         h.i32(e.dissolve_rate);
         h.i32(e.digestion_rate);
@@ -1041,12 +1148,17 @@ impl crate::state_hash::StateHash for BiologyConfig {
         h.i32(e.capture_efficiency);
         h.i32(e.capture_rate);
         h.i32(e.em_range);
+        h.i32(e.far_sight.stride);
+        h.i32(e.far_sight.blocks);
 
         let r = &self.metabolism.rates;
         h.i32(r.photosynthesis_efficiency);
         h.i32(r.respiration_efficiency);
         h.i32(r.reactive_fraction);
         h.i32(r.throughput_per_param);
+        h.i32(r.photosynthesis_per_param);
+        h.i32(r.senescence);
+        h.u32(r.lifespan);
         h.i32(r.latent_per_substrate);
         h.i32(r.fixation_inhibition);
         h.i32(r.fixation_energy);
@@ -1055,13 +1167,18 @@ impl crate::state_hash::StateHash for BiologyConfig {
         h.i32(r.toxicity_threshold);
         h.i32(r.growth_rate);
         h.i32(r.growth_pressure);
+        h.i32(r.catabolism_rate);
         h.i32(r.repair_per_tick);
         h.i32(r.metabolic_floor);
+        h.i32(r.mass_upkeep);
+        h.i32(r.light_per_perimeter);
+        h.i32(r.light_per_area);
         h.i32(r.repair_energy_per_unit);
         h.i32(r.background_damage);
         h.i32(r.osmotic_threshold);
         h.i32(r.osmotic_upkeep);
         h.i32(r.energy_reserve);
+        h.i32(r.reserve_per_mass);
         h.i32(r.energy_leak);
         // Added late, and missing from this list for two milestones. Both change what the
         // simulation *does* — occlusion scales the light a chloroplast sees, rigidity scales
@@ -1154,6 +1271,8 @@ impl Default for BiologyConfig {
             // population against 1.5. It costs about 45% of the cells against 3.0, which is the
             // honest price of them not being inside each other.
             split_pressure: q10(1),
+            // Economy 2. A founder is what its genome makes it.
+            founder_chloroplast: 0,
             // **Off, and the reason is the same one that keeps `light_occlusion` and
             // `rigidity_gain` off.** It changes what a slide holds, and every acceptance result
             // in the tree was taken without it. A scenario that wants a rigid population turns it
@@ -1884,22 +2003,24 @@ fn try_split(
     let Some(buffer) = cells.daughter[i].take() else {
         return false;
     };
-    let _ = report;
     if buffer.is_empty() {
         return false;
     }
     if cells.energy[i] < config.division_energy {
         // Not enough to pay for it. The buffer is spent either way: a failed division has
         // still cost the copying.
+        report.split_no_energy = report.split_no_energy.saturating_add(1);
         return false;
     }
     if cells.mass[i] < config.division_matter.saturating_mul(2) {
+        report.split_no_mass = report.split_no_mass.saturating_add(1);
         return false;
     }
     // Nowhere to put it. See `BiologyConfig::split_pressure` — the buffer is spent either way,
     // like the other refusals here, so a cell that keeps trying to divide in a jam keeps paying
     // for the copying and gets nothing, which is the cost of not reading the room.
     if config.split_pressure > 0 && pressure > config.split_pressure {
+        report.split_wedged = report.split_wedged.saturating_add(1);
         return false;
     }
 
@@ -2229,6 +2350,10 @@ pub fn execute(
     // a cell reads from it during execution.
     spike_damage: i32,
     em_range: i32,
+    // The far-sight lattice built at the end of last tick, and how far to read it. A borrow,
+    // read-only, exactly like `crowding` beneath it.
+    far_field: &crate::glow::GlowField,
+    far_sight: crate::glow::GlowConfig,
     chemistry: crate::organelle::MetabolicChemistry,
     // How hard each cell is being pressed on, from the previous tick's collision pass. Read-only
     // and per cell, like everything else the execute phase sees.
@@ -2253,7 +2378,8 @@ pub fn execute(
             em_range,
             chemistry,
             crowding.get(i).copied().unwrap_or(0),
-        );
+        )
+        .with_far_sight(far_field, far_sight);
         vm.tick(&genome, cfg, &ctx, &mut host);
         host.intents.dropped()
     };
@@ -2342,7 +2468,7 @@ mod tests {
                 ledger: Ledger::new(),
                 intents: IntentBuffer::new(),
                 pending: Pending::default(),
-                config: BiologyConfig::default(),
+                config: BiologyConfig::reference(),
                 pool: GenomePool::new(),
             }
         }
@@ -3075,6 +3201,10 @@ mod tests {
             1,
             f.config.ecology.spike_damage,
             f.config.ecology.em_range,
+            // No far sense in this fixture: it is about the execute phase and not about sight,
+            // and `blocks: 0` is exactly what a world that has not asked for one has.
+            &crate::glow::GlowField::default(),
+            crate::glow::GlowConfig { stride: 8, blocks: 0 },
             f.config.metabolism.catalogue.metabolism,
             // Nothing is pressed on in this fixture.
             &[],

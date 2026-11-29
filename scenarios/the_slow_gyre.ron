@@ -48,7 +48,10 @@
     width: 96,
     height: 96,
 
-    light: DayNight(period_ticks: 20000, day: 1024, night: 96),
+    // Night re-measured for economy 4, as its header asks: "a poor living rather than no living".
+    // At 96 that was true of economy 1; under economies 3 and 4 the slide died out in every seed
+    // of ten, and at 256 it holds 1,350–1,480 cells through the night (`docs/ECONOMY.md` §22.6).
+    light: DayNight(period_ticks: 20000, day: 1024, night: 256),
     current: Rotational(strength: 24),
     fluid_interval: 1,
 

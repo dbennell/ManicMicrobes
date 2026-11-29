@@ -1,0 +1,103 @@
+// The nitrogen desert — a world that has the air but not the fertiliser.
+//
+// `docs/ZOO.md` §5.3 found that the only two worlds in the library where the autotroph finishes
+// at **zero** are `the_vent.ron` and `the_black_smoker.ron`, and §7's closing note says why:
+// they work because the dominant strategy's income is *absent* rather than contested. Every
+// attempt since to make a resource merely scarce has failed the same way — thinning the light
+// took the hunter to zero on six worlds, and a phosphorus ceiling or a mass charge does the same
+// to the predator, because a uniform cost always lands hardest on the costliest strategy.
+//
+// §9 then asks whether removing an input generalises, and names two candidates: a world with no
+// oxidant and a world with no fixed nitrogen. **The first is not one scenario file.** All four
+// pathways in `MetabolicChemistry::default` share oxidant 14 and waste 11 — the catalogue's own
+// note calls that what makes them "alternatives rather than four disjoint worlds" — so a slide
+// without oxygen is not a fermenter's world, it is a dead one. This is the second candidate,
+// which is real.
+//
+// # What is absent, and the trap in removing it
+//
+// Nearly every organelle worth having costs nitrogen through `OrganelleSpec::build_trace`: a
+// mitochondrion 773, a chloroplast 1082, a lysosome and a spike more. Dinitrogen — chemical 16,
+// the inert pool — is not a substitute for any of that, and exactly one thing in the engine
+// converts it: a diazosome.
+//
+// Which cannot simply be seeded to zero, because **a diazosome costs `nitrogen_trace(1391)`, the
+// largest nitrogen requirement in the catalogue.** The fixer costs more of the thing it fixes
+// than anything it would let you build, so a slide with no nitrogen deadlocks: nothing can raise
+// the organelle that would end the shortage, and the world is simply empty.
+//
+// So the level here is a **bootstrap allowance**, and it is the whole scenario. Six units a
+// square against the soup's sixty: enough for one body's worth of organelles and not two. A
+// lineage therefore has to spend its allowance on *something*, and the world's question is what.
+// `genomes/fixer.mm` spends it on the diazosome and builds that first, before its own
+// chloroplast; `genomes/ancestor.mm` spends it on the chloroplast and photosynthesises
+// beautifully for one generation. Both are seeded, because the second is the control that makes
+// the first mean anything.
+//
+// # The band, measured
+//
+// `tests/nitrogen_band.rs`, 30,000 ticks, sixteen fixers against sixteen ancestors:
+//
+//   N/square   cells   fixer  ancestor   N left   diazosomes
+//       6144    2320     513      1807     902‰          262
+//       3072    2329     465      1864     805‰          219
+//       1536    2900    1292      1608     714‰           25
+//        768     131      68        63    1000‰            0
+//         96     133      67        66    1000‰            0
+//
+// **Fifteen hundred, and the deadlock is real below it.** At 768 and under the slide holds about
+// 130 cells, not one diazosome anywhere, and every unit of nitrogen still in the water — the
+// bootstrap trap exactly as predicted, a world whose shortage nothing can afford to end. At 1,536
+// — within one per cent of what a param-24 diazosome costs — the fixer goes from 22% of the
+// population to 45%.
+//
+// **It closes the gap and does not yet win**, and the reason is worth knowing rather than tuning
+// away: at 1,536 there are only 25 diazosomes among 1,292 fixer-lineage cells, so most of that
+// lineage is winning without the organelle it is named for. What the level selects for so far is
+// *spending less nitrogen*, which the fixer does by building a param-24 diazosome instead of a
+// param-60 chloroplast, rather than *fixing more*. Whether a genome that reliably raises the
+// organelle beats one that merely economises is the experiment this world is for.
+//
+//   mm-cli run scenarios/the_nitrogen_desert.ron --ticks 60000
+//   mm-cli match genomes/fixer.mm genomes/ancestor.mm --ticks 20000
+(
+    name: "the nitrogen desert",
+    seed: 20260820,
+    width: 96,
+    height: 96,
+
+    // Bright, still and otherwise unremarkable. The only question this world asks is about
+    // nitrogen, so nothing else is allowed to be scarce or to move.
+    light: Uniform(intensity: 1024),
+    current: Still,
+    fluid_interval: 1,
+
+    // The fixer and the control it has to beat. Equal numbers, because the interesting reading
+    // is the ratio and a head start would confound it.
+    inhabitants: [
+        (genome: "fixer.mm", count: 16),
+        (genome: "ancestor.mm", count: 16),
+    ],
+
+    seeding: [
+        Uniform(chemical: 11, per_square: 409600),
+        // The carbonate system, matched as everywhere else so pH starts at 7 and every move from
+        // there is something the cells did (`docs/CHEMISTRY.md` §11).
+        Uniform(chemical: 18, per_square: 409600),
+        Uniform(chemical: 17, per_square: 3461),
+        Uniform(chemical: 14, per_square: 409600),
+        Uniform(chemical: 4, per_square: 409600),
+
+        // **The bootstrap allowance**, at the measured band: a little over a diazosome's own
+        // cost, and a fortieth of what the soup seeds. See the table above — twice this and the
+        // shortage is not felt, half of it and nothing can afford to end the shortage at all.
+        Uniform(chemical: 5, per_square: 1536),
+        Uniform(chemical: 6, per_square: 4096),
+        // And the inert pool in full measure, so what is missing is unambiguously the *fixed*
+        // form and not nitrogen as such. Four times the soup's, because here it is the resource
+        // rather than the background.
+        Uniform(chemical: 16, per_square: 983040),
+        Uniform(chemical: 7, per_square: 20480),
+    ],
+    barriers: [],
+)

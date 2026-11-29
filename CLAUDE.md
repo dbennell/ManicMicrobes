@@ -46,6 +46,12 @@ and each is enforced by a test.
 8. **Stamp the ISA version.** Any change to the opcode table, template semantics or organelle
    catalogue is an ISA version bump, and archived genomes must be replayed under the version
    they evolved in.
+9. **Stamp the economy version.** Any change to a default in `Rules` — a rate, a price, a cost,
+   a kit — is a new economy: record what each parameter used to be in `economy::HISTORY`, bump
+   `ECONOMY_VERSION`, and publish its dump to `crates/mm-core/economies/N.ron`. A published
+   economy never changes — `tests/economy.rs` holds the engine to every line of every dump — so a
+   world stamped with it means the same thing forever. See "Economy
+   versions" below.
 
 ## Design rules
 
@@ -70,8 +76,18 @@ and each is enforced by a test.
 **Work one milestone at a time.** Do not start M(n+1) work while M(n) has a failing
 acceptance test. Do not implement things from later milestones because they seem easy.
 
-**Every milestone lands with its acceptance tests**, in the same PR as the feature. Tests
-from earlier milestones must keep passing; they are permanent CI, not scaffolding.
+**Every milestone lands with its acceptance tests**, in the same PR as the feature.
+**Foundations and mechanism tests are permanent CI; balance numbers are not.** A test that says
+conservation holds, or that a filter takes more detritus than a bare cell under the reference
+economy, must keep passing forever. A test that says the hunter cannot pay for itself, or that a
+spike costs more than a mitochondrion, is a statement about today's numbers — it belongs in the
+report, and a rebalance is expected to move it. See "Test groups" below.
+
+**Never land a mechanism switched off to protect earlier numbers.** This project did it sixteen
+times ("zero switches it off, which is how every test written before it runs"), each mechanism was
+then measured alone, found harmful alone and left off, and the slide stayed a monoculture of
+plants (`docs/ZOO.md` §1). If a mechanism is right, publish an economy that has it on, and
+re-measure.
 
 **Benchmarks are gates, not information.** Criterion benchmarks run in CI with regression
 thresholds. A change that regresses a performance gate is not done, however correct it is.
@@ -89,7 +105,61 @@ silently implementing something adjacent. Then update the spec in the same PR.
 
 **Never weaken a test to make it pass.** In particular, the totality fuzz test (M0) and the
 exact matter-conservation test (M1) are load-bearing. "Within epsilon" is not conservation.
-If one of these fails, the code is wrong.
+If one of these fails, the code is wrong. This applies to foundations and mechanisms. Moving a
+*balance outcome* into the report when an economy is published is not weakening it — it is what
+the report is for — but a foundation never moves.
+
+---
+
+## Test groups
+
+Every file in `crates/mm-core/tests/` is in exactly one group, and
+`tests/hard_rules.rs::every_test_file_is_in_exactly_one_group_and_obeys_it` holds the lists.
+
+| group | asserts | runs against | when |
+| --- | --- | --- | --- |
+| **foundations** | invariants: totality, conservation, determinism, round-trip, layer rules, published economies never move | the *latest* economy | every push (`cargo fast`) |
+| **mechanisms** | a mechanism does what it says | `economy::REFERENCE` | every push; the four slow binaries before a commit (`cargo slow`) |
+| **goals** | the milestone acceptance tests: evolution does what it was built for, multi-seed, ≥ 60,000 ticks | the *latest* economy | nightly (`cargo goals`) — **the main signal** |
+| **reports** | nothing — observations of what the latest economy does to the shipped worlds and genomes | the *latest* economy | nightly (`cargo report`) |
+
+- **A mechanism test names its economy.** It builds from `Scenario::reference()`,
+  `BiologyConfig::reference()` and friends, `Scenario::from_ron_under(text,
+  Some(economy::REFERENCE))` or `load_scenario_under(text, economy::REFERENCE)` — never from
+  `::default()`. `a_mechanism_test_names_the_economy_it_measures` enforces it. That is what lets
+  the defaults move.
+- **A report never fails.** Every test in a report file is `#[ignore]`d and prints
+  `REPORT holds` / `REPORT BROKEN` beside the claim it used to assert.
+- **A goal is the question the project exists to answer**, so it runs on the economy that
+  ships. A goal failing nightly is a finding (see below), not a reason to tune until it passes.
+- **Probes** — the `#[ignore]`d measurement files behind `docs/ECONOMY.md` and `docs/ZOO.md` —
+  are reports. Run them on purpose.
+
+---
+
+## Economy versions
+
+`crates/mm-core/src/economy.rs`. An economy is a complete `Rules` with a version number, and it is
+how a rebalance becomes a deliberate event rather than an edit that every test votes against.
+
+- **The struct `Default`s are the latest economy.** Older ones are rebuilt from
+  `economy::HISTORY`: `(version, dotted path, the value it had before)`, in the vocabulary a
+  ruleset uses. An economy is exactly as long as the list of things it changed.
+- **A scenario names its economy** (`economy: N`). Its own changes and any ruleset it names are
+  applied over that economy's rules, not over whatever the defaults have become. A recipe that
+  does not say means the latest; a record that does not say predates economies and is read as
+  economy 1.
+- **Publishing economy N** is one commit: change the defaults; add one `HISTORY` entry per moved
+  parameter; bump `ECONOMY_VERSION`; publish the dump
+  (`cargo test --release -p mm-core --test economy -- --ignored publish`); run
+  `cargo goals` and `cargo report` and write down what moved — in the commit message and, where
+  it changes an argument, in `docs/ECONOMY.md`. The numbers are re-measured, not defended.
+- **A parameter added later** is not in older dumps and is not checked against them, so its
+  value in every older economy must reproduce how the engine behaved before it existed — usually
+  zero, "off". If the latest economy has it at anything else, that is a change like any other and
+  goes in `HISTORY`.
+- **`economy::REFERENCE` moves only as its own commit**, re-baselining the mechanism suite. Never
+  move it to make a failing mechanism test pass.
 
 ---
 
@@ -109,8 +179,12 @@ project is knowing which parameters matter.
 ## Commands
 
 ```
+cargo fast                                   # foundations + mechanisms: every push, ~1 min
+cargo foundations                            # just the invariants
+cargo slow                                   # the four slow mechanism binaries
+cargo goals                                  # milestone acceptance on the latest economy; nightly
+cargo report                                 # what the latest economy does; never fails
 cargo test --workspace                       # all tests
-cargo test -p mm-core                        # core only
 cargo test --release --test totality_fuzz    # the long fuzz; release only
 cargo bench --workspace                      # criterion gates
 cargo run -p mm-cli -- run scenarios/soup.ron --ticks 1000000 --metrics out.ndjson
@@ -177,6 +251,8 @@ docs/MORPHOLOGY.md  the six organelles that reach outside the membrane and were 
                   anyway — cilia, flagella, spikes, holdfasts, exoenzymes — plus the shell and the
                   junction. What may be drawn from what state, and why the limbs are their own
                   pipeline rather than lines added to `cell.wgsl`.
+crates/mm-core/economies/   every published economy, every parameter, by dotted path. Never edited.
+crates/mm-core/tests/goals.rs  the ecology goals: the main signal, nightly (`cargo goals`).
 README.md         what this is and where to look. Written for somebody arriving.
 tools/            scripts that turn a screenshot into numbers.
 scenarios/        .ron scenario configs — the *worlds*: size, light, current, chemistry seeding,

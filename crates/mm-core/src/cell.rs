@@ -191,8 +191,32 @@ impl CellArena {
     /// Between execute and resolve: the sense phase has already read the completed figure and
     /// nothing has been charged yet.
     pub fn clear_emission(&mut self) {
-        for e in &mut self.emission {
-            *e = [0; crate::organelle::OrganelleType::EM_BANDS];
+        self.clear_emission_into(None);
+    }
+
+    /// The same, filling the far-sight lattice on the way past.
+    ///
+    /// One pass, not two. This walk already exists and already holds each cell's *completed*
+    /// emission — the figure the sense phase has just read and this tick's has not started
+    /// replacing — so a lattice built here costs one add per cell per band and no new traversal.
+    /// See [`crate::glow::GlowField`] for why that is the whole performance argument.
+    pub fn clear_emission_into(&mut self, mut field: Option<&mut crate::glow::GlowField>) {
+        if let Some(field) = field.as_deref_mut() {
+            field.clear();
+        }
+        for i in 0..self.emission.len() {
+            if let Some(field) = field.as_deref_mut() {
+                if self.occupied(i) {
+                    let (sx, sy) = (
+                        crate::fixed::pos_to_square(self.x[i]),
+                        crate::fixed::pos_to_square(self.y[i]),
+                    );
+                    for band in 0..crate::organelle::OrganelleType::EM_BANDS {
+                        field.add(sx, sy, band, self.emission[i][band]);
+                    }
+                }
+            }
+            self.emission[i] = [0; crate::organelle::OrganelleType::EM_BANDS];
         }
     }
 

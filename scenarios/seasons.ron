@@ -36,6 +36,14 @@
     current: Shear(strength: 64),
     fluid_interval: 1,
 
+    // A hunter's world, measured. Seeded with five archetypes and run to 10,000 ticks this is
+    // the most lopsided row in the library — `sentinel.mm` at 933 permille against the
+    // autotroph's 65 — and nothing in the scenario was written to do that.
+    inhabitants: [
+        (genome: "ancestor.mm", count: 16),
+        (genome: "sentinel.mm", count: 12),
+    ],
+
     seeding: [
         Uniform(chemical: 11, per_square: 409600),
         // The carbonate system (`docs/CHEMISTRY.md` §11). Carbonate matched to the dissolved

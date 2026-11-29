@@ -179,7 +179,7 @@ fn slide(seed: u64) -> Scenario {
                 per_square: (q10(400)) / 53,
             },
         ],
-        ..Scenario::default()
+        ..Scenario::reference()
     }
 }
 
@@ -221,7 +221,7 @@ fn grow(route: &Route) -> Option<World> {
     let mut world = World::new(scenario).expect("world");
     world.set_biology(BiologyConfig {
         mutation: MutationRates::none(),
-        ..BiologyConfig::default()
+        ..BiologyConfig::reference()
     });
     let mut k = 0u32;
     for (file, count) in route.members {

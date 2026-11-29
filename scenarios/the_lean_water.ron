@@ -55,6 +55,16 @@
     current: Still,
     fluid_interval: 1,
 
+    // The one world whose limit is not area (`docs/ZOO.md` §6.5), which is why a unit of upkeep
+    // saved here turns into another cell and `sleeper.mm` wins 5 of 5 seeds. Seeded with the
+    // two archetypes the regime matrix says hold it — the filter feeder at 553 permille and the
+    // scavenger at 240 — plus the ancestor to be measured against.
+    inhabitants: [
+        (genome: "ancestor.mm", count: 16),
+        (genome: "sponge.mm", count: 8),
+        (genome: "scavenger.mm", count: 8),
+    ],
+
     seeding: [
         // Carbon dioxide and oxidant as the soup has them — photosynthesis is not what is being
         // limited here, and starving both at once would confound the two.

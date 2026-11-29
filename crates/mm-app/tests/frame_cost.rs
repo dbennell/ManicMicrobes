@@ -47,7 +47,7 @@ fn what_a_frame_costs_at_fifty_thousand_cells() {
         world.substrate().width() as f32,
         world.substrate().height() as f32,
     );
-    let mut slide = Slide::new(Scenario::stress(8, 8)).expect("slide");
+    let mut slide = Slide::new(Scenario::stress(8, 8).rebased(mm_core::economy::REFERENCE)).expect("slide");
     slide.set_world(world);
 
     // A tick, for scale: the frame is only interesting against what it is competing with.

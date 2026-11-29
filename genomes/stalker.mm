@@ -18,11 +18,16 @@
 ; a crowd of nine over a hundred and twenty ticks: blind ends **eighteen** squares away, steered
 ; ends **one**. Same cilia, same power, same everything else.
 ;
-; **The signature is a homing sense and not a searching one.** `em_range` is six squares. Started
-; twenty squares out, this genome reads a gradient of exactly zero and sits perfectly still while
-; the blind version at least wanders — which is the honest answer and the thing to know before
-; expecting it to cross a slide. It finds what is already near. To find what is far it would need
-; to search first, and nothing here does.
+; **The signature was a homing sense and not a searching one, and ISA 16 changed that.** `em_range`
+; is six squares and is a limit on *cost*: the near sense is a scan, so its price grows with the
+; square of its range. Started twenty squares out, this genome used to read a gradient of exactly
+; zero and sit perfectly still while the blind version at least wandered.
+;
+; `#hunt` now reads the far sense as well — the coarse lattice of `mm_core::glow`, thirty-two
+; squares of reach at block resolution, for a cost that does not depend on how crowded the slide
+; is. So it finds what is near sharply and what is far roughly, which is what an eye is for. It
+; still does not *search*: with nothing glowing anywhere in reach both terms are zero and it sits,
+; and a run-and-tumble is still the thing nothing in `genomes/` does.
 
         EXPRESS #build
         EXPRESS #eyes
@@ -198,15 +203,40 @@ kin:
 ; The four instructions. Everything else in this genome exists to make them affordable.
 
         GENE    #hunt
-        IMM     7               ; metabolic glow, gradient along x
+;
+; Near first, far if near says nothing. ISA 16 gave the photosensor a second sight — readings
+; 9..14, the coarse lattice of `mm_core::glow` — and the two are a real choice rather than one
+; being better: 3..8 resolve a direction *to the cell* out to six squares, 9..14 resolve one *to
+; the block* out to thirty-two. This genome wants both, and in that order, because a sharp
+; bearing on something touching is worth more than a blurred one on something distant.
+;
+; The near sense was this gene's whole content and it is why the header's warning existed:
+; "Started twenty squares out, this genome reads a gradient of exactly zero and sits perfectly
+; still while the blind version at least wanders." On `the_scattering.ron`, where an ancestor
+; settles near 190 cells on 65,536 squares, twenty squares out is the *normal* distance to the
+; nearest other cell. The far reading is what that world was waiting for.
+;
+; Written as near + far summed rather than as a branch, which is deliberate and cheaper: when
+; something is close the near term is large and dominates, and when nothing is close it is
+; exactly zero and the far term is all there is. That is a fallback with no test in it.
+
+        IMM     7               ; near: metabolic glow, gradient along x
         IMM     4
         OGET
+        IMM     10              ; far: the same gradient off the lattice
+        IMM     4
+        OGET
+        ADD                     ; saturating, so a near bearing is never swamped by a far one
         ZERO                    ; control 0 — signed power
         IMM     6
         OSET
-        IMM     8               ; gradient along y
+        IMM     8               ; near: gradient along y
         IMM     4
         OGET
+        IMM     11              ; far: the same
+        IMM     4
+        OGET
+        ADD
         ZERO
         IMM     8
         OSET

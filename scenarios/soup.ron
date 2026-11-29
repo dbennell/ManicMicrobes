@@ -18,6 +18,17 @@
     current: Still,
     fluid_interval: 1,
 
+    // The control condition gets a community too. `docs/ZOO.md` §2's complaint is that the
+    // library reads as a monoculture, and for fifteen of twenty worlds that was true by
+    // *authoring* rather than by ecology: they named no inhabitants at all, so both front
+    // ends fell back to a lone ancestor. Seeded with three ways of making a living, the
+    // same physics gives a mixed slide.
+    inhabitants: [
+        (genome: "ancestor.mm", count: 16),
+        (genome: "scavenger.mm", count: 8),
+        (genome: "sponge.mm", count: 8),
+    ],
+
     // Carbon dioxide to photosynthesise, an oxidant to do it with, and carbon to build a body
     // out of. Indices match the default chemical table of SPEC §7.1.
     seeding: [

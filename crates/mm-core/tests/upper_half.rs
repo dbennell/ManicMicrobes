@@ -31,7 +31,7 @@ fn slide(light: i32) -> Scenario {
                 per_square: q10(400),
             },
         ],
-        ..Scenario::default()
+        ..Scenario::reference()
     }
 }
 

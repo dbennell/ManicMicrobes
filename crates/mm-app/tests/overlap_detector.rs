@@ -31,12 +31,12 @@ fn world_with(jitter: i32, ticks: u64) -> Slide {
     };
     let mut world = World::new(Scenario {
         jitter,
-        ..Scenario::stress(64, 64)
+        ..Scenario::stress(64, 64).rebased(mm_core::economy::REFERENCE)
     })
     .expect("world");
     world.place_founders(&genome, 16);
     world.run(ticks);
-    let mut slide = Slide::new(Scenario::stress(8, 8)).expect("slide");
+    let mut slide = Slide::new(Scenario::stress(8, 8).rebased(mm_core::economy::REFERENCE)).expect("slide");
     slide.set_world(world);
     // Everything in view and at the packed level of detail, or `squash` is not built at all and
     // every pair would look like it had no wall.

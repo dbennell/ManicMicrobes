@@ -984,7 +984,7 @@ mod tests {
                     per_square: q10(400),
                 },
             ],
-            ..Scenario::default()
+            ..Scenario::reference()
         }
     }
 

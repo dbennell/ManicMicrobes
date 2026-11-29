@@ -31,7 +31,7 @@ fn walled_slide(at: u32, current: CurrentField) -> Scenario {
             width: 1,
             height: 32,
         }],
-        ..Scenario::default()
+        ..Scenario::reference()
     }
 }
 

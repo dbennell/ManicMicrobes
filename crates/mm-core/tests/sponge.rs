@@ -75,7 +75,7 @@ fn channel(current: CurrentField) -> Scenario {
                 height: 2,
             },
         ],
-        ..Scenario::default()
+        ..Scenario::reference()
     }
 }
 

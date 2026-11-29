@@ -162,3 +162,53 @@ pub fn env_usize(key: &str, default: usize) -> usize {
         .and_then(|v| v.parse().ok())
         .unwrap_or(default)
 }
+
+// ---------------------------------------------------------------------------------------
+// The economy a shared helper builds from.
+//
+// The milestone files hold a mechanism guard and its acceptance test side by side, sharing one
+// helper. The guard is a mechanism test and reads `economy::REFERENCE`; the acceptance test is a
+// goal and asks its question of the economy that ships. The helper reads whichever the running
+// test asked for. Thread-local because the test harness runs each test on its own thread, and
+// nothing here calls a helper from a thread it spawned — this is test code, outside hard rule 5.
+
+thread_local! {
+    static ECONOMY: std::cell::Cell<u16> = const { std::cell::Cell::new(mm_core::economy::REFERENCE) };
+}
+
+/// The economy helpers build from on this thread: the reference, unless inside [`with_latest`].
+pub fn economy() -> u16 {
+    ECONOMY.with(std::cell::Cell::get)
+}
+
+/// Run `f` with helpers building from the latest economy. What an acceptance test wraps itself in.
+pub fn with_latest<T>(f: impl FnOnce() -> T) -> T {
+    let was = economy();
+    ECONOMY.with(|e| e.set(mm_core::economy::ECONOMY_VERSION));
+    let out = f();
+    ECONOMY.with(|e| e.set(was));
+    out
+}
+
+/// The complete rules of [`economy`].
+pub fn rules() -> mm_core::ruleset::Rules {
+    mm_core::economy::rules(economy()).unwrap_or_else(mm_core::economy::reference)
+}
+
+/// The biology of [`economy`].
+pub fn biology() -> mm_core::BiologyConfig {
+    rules().biology
+}
+
+/// The mutation rates of [`economy`].
+pub fn mutation() -> mm_core::MutationRates {
+    rules().biology.mutation
+}
+
+/// A default world under [`economy`].
+pub fn scenario() -> mm_core::Scenario {
+    let mut s = mm_core::Scenario::reference();
+    s.economy = economy();
+    rules().apply_to(&mut s);
+    s
+}

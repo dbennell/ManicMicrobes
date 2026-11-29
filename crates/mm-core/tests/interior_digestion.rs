@@ -30,7 +30,7 @@ fn slide() -> Scenario {
         seed: 42,
         width: 16,
         height: 16,
-        ..Scenario::default()
+        ..Scenario::reference()
     }
 }
 
@@ -38,7 +38,7 @@ fn world() -> World {
     let mut world = World::new(slide()).expect("world");
     world.set_biology(BiologyConfig {
         mutation: MutationRates::none(),
-        ..BiologyConfig::default()
+        ..BiologyConfig::reference()
     });
     world
 }

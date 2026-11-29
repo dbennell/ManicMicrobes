@@ -234,6 +234,7 @@ fn does_the_night_gate_pay() {
                 substrate: world.substrate(), x: 32, y: 32,
                 tick: 0, cell_key: 1, touch: Default::default(),
                 glow: Default::default(), shell_cover: 0,
+                far: Default::default(),
             });
             eprintln!("  eye reads {reading:?} at light {}", world.substrate().light_at(32, 32));
         } else {

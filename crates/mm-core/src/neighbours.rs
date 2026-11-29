@@ -1675,10 +1675,9 @@ pub fn resolve_collisions(
 mod tests {
 
     #[test]
-    fn rigidity_is_off_by_default_and_never_softens_a_cell() {
-        // The property that lets this ship with every earlier measurement intact: at the default
-        // rate `core_permille` is the constant those measurements were taken against, to the
-        // digit, for every cell whatever it is carrying.
+    fn rigidity_at_zero_is_off_and_never_softens_a_cell() {
+        // At a gain of zero `core_permille` is the constant, to the digit, for every cell whatever
+        // it is carrying. Whether zero is the *default* is the economy's business, not this test's.
         use crate::cell::{CellId, CellSeed};
         use crate::fixed::{pos, q10};
         use crate::genome::GenomePool;
@@ -1701,8 +1700,10 @@ mod tests {
         });
         let i = cells.index(id).expect("alive");
 
-        let off = crate::metabolism::MetabolicRates::default();
-        assert_eq!(off.rigidity_gain, 0, "rigidity is not off by default");
+        let off = crate::metabolism::MetabolicRates {
+            rigidity_gain: 0,
+            ..crate::metabolism::MetabolicRates::reference()
+        };
         for load in [0, 1, 64] {
             for c in 0..crate::chem::CHEM_COUNT {
                 cells.interior_mut(i)[c] = q10(load);
@@ -1714,7 +1715,7 @@ mod tests {
         // membrane, and it never passes the rigid ceiling.
         let on = crate::metabolism::MetabolicRates {
             rigidity_gain: crate::fixed::Q10_ONE * 16,
-            ..crate::metabolism::MetabolicRates::default()
+            ..crate::metabolism::MetabolicRates::reference()
         };
         for load in [0, 1, 4, 16, 64, 4096] {
             for c in 0..crate::chem::CHEM_COUNT {
@@ -1755,8 +1756,8 @@ mod tests {
             crowding,
             pressure,
             blocked,
-            &crate::metabolism::MetabolicRates::default(),
-            crate::biology::BiologyConfig::default().separation_relax,
+            &crate::metabolism::MetabolicRates::reference(),
+            crate::biology::BiologyConfig::reference().separation_relax,
             scratch,
         )
     }

@@ -1,0 +1,89 @@
+// The estuary — the soup, with a river of dissolved food coming in along one edge.
+//
+// Every other world in the library feeds its cells light and minerals and nothing else, so the
+// only food that ever exists is what the plants make — and since economy 2 a plant burns
+// everything it fixes and spills almost nothing. A heterotroph's constraint is the flow of food,
+// and no world had one: `docs/ECONOMY.md` §21.3 found four ways to live without light that all
+// starved for the same reason. This is the place where that constraint binds loosest, which is
+// what `docs/ZOO.md` §4 says every way of making a living needs.
+//
+// Real water is like this. A river mouth carries dissolved organic matter from upstream into a
+// lit bay, and the bacteria living on it are as much a part of the bay as the algae are. Here the
+// river is sugar, entering along the left edge and leaving through the right, at a rate rather
+// than an amount so the bay settles into a gradient instead of filling up. Nothing that
+// photosynthesises eats sugar — it makes it — so the inflow is a resource only an absorbing
+// heterotroph can use, and the rest of the slide is the soup as it always was.
+//
+//   mm-cli run scenarios/the_estuary.ron --ticks 60000
+(
+    name: "the estuary",
+    seed: 20261128,
+    width: 64,
+    height: 64,
+
+    // Uniform daylight: no gradient to climb, so nothing here rewards moving. The directional
+    // and day/night regimes are where that changes.
+    light: Uniform(intensity: 1024),
+    current: Still,
+    fluid_interval: 1,
+
+    // The control condition gets a community too. `docs/ZOO.md` §2's complaint is that the
+    // library reads as a monoculture, and for fifteen of twenty worlds that was true by
+    // *authoring* rather than by ecology: they named no inhabitants at all, so both front
+    // ends fell back to a lone ancestor. Seeded with three ways of making a living, the
+    // same physics gives a mixed slide.
+    inhabitants: [
+        (genome: "ancestor.mm", count: 16),
+        (genome: "scavenger.mm", count: 8),
+        (genome: "sponge.mm", count: 8),
+        // The ones the river is for.
+        (genome: "osmotroph.mm", count: 8),
+    ],
+
+    // The river: dissolved sugar along the left edge, out through the right. About sixteen units
+    // a tick in, which by `heterotroph_probe` is food for a few dozen cells that live on nothing
+    // else — a bay's worth of bacteria, not a flood.
+    //
+    // And the oxygen a river carries with it. Without this the bay was a dead zone: the cells
+    // living on the inflow used up the oxidant around it and starved holding sugar they could not
+    // burn (`heterotroph_probe::how_an_osmotroph_dies`), which is exactly what an over-fed river
+    // mouth does in the world, and not what this one is for.
+    flux: [
+        Source(chemical: 8, x: 0, y: 0, width: 2, height: 64, per_tick: 16384),
+        Source(chemical: 14, x: 0, y: 0, width: 2, height: 64, per_tick: 16384),
+        Drain(chemical: 8, x: 60, y: 0, width: 4, height: 64, rate: 128),
+        Drain(chemical: 14, x: 60, y: 0, width: 4, height: 64, rate: 128),
+    ],
+
+    // Carbon dioxide to photosynthesise, an oxidant to do it with, and carbon to build a body
+    // out of. Indices match the default chemical table of SPEC §7.1.
+    seeding: [
+        Uniform(chemical: 11, per_square: 409600),
+        // The carbonate system (`docs/CHEMISTRY.md` §11). Carbonate matched to the dissolved
+        // CO2 above, so the slide starts at pH 7 and every move from there is something the
+        // cells did. Calcium is then *not* free: the pair precipitates on the product of the
+        // two, so this is set to put `sqrt(calcium * carbonate)` a little over
+        // `minerals.calcite_saturation` — near enough to equilibrium that the pH decides which
+        // way it goes, which is the whole point of the coupling.
+        Uniform(chemical: 18, per_square: 409600),
+        Uniform(chemical: 17, per_square: 3461),
+        Uniform(chemical: 14, per_square: 409600),
+        Uniform(chemical: 4, per_square: 409600),
+        // The three minerals nothing in the engine produces (`docs/CHEMISTRY.md` §8): seeding is
+        // the only way in, and without them a nucleus, an enzyme or a shell cannot be built at
+        // all. At the Redfield proportion of this world's own carbon — 16/106 nitrogen, 1/106
+        // phosphorus rounded up — and half that again in silicon, matching the fresh slide.
+        Uniform(chemical: 5, per_square: 61440),
+        Uniform(chemical: 6, per_square: 4096),
+        // The inert pool a diazosome cracks. Four times the bioavailable nitrogen: a
+        // young world is mostly locked up, and unlocking it is what the organelle is for.
+        Uniform(chemical: 16, per_square: 245760),
+        Uniform(chemical: 7, per_square: 20480),
+        // The bay as a river that has always been flowing leaves it: dissolved sugar already in
+        // the water, not only at the inflow. Starting from empty water asked a founder to
+        // survive until the river's front reached it, and in three seeds of ten no founder
+        // landed close enough — the lineage died before the world it was put in existed.
+        Uniform(chemical: 8, per_square: 8192),
+    ],
+    barriers: [],
+)

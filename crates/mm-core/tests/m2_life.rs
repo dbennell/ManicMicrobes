@@ -62,7 +62,7 @@ fn petri(seed: u64) -> Scenario {
                 per_square: (q10(400)) / 53,
             },
         ],
-        ..Scenario::default()
+        ..common::scenario()
     }
 }
 
@@ -129,8 +129,8 @@ fn matter_is_conserved_with_life_in_the_world() {
     let bytes = assemble("ancestor.mm");
     let mut world = World::new(petri(7)).unwrap();
     world.set_biology(BiologyConfig {
-        mutation: MutationRates::default(),
-        ..BiologyConfig::default()
+        mutation: common::mutation(),
+        ..common::biology()
     });
     seed_ancestors(&mut world, &bytes, 12);
 
@@ -196,8 +196,8 @@ fn persistence_run(ticks: u64, seeds: &[u64]) {
     for seed in seeds {
         let mut world = World::new(petri(*seed)).unwrap();
         world.set_biology(BiologyConfig {
-            mutation: MutationRates::default(),
-            ..BiologyConfig::default()
+            mutation: common::mutation(),
+            ..common::biology()
         });
         seed_ancestors(&mut world, &bytes, 12);
 
@@ -255,10 +255,13 @@ fn population_persistence_guard() {
 #[test]
 #[ignore = "1,000,000 ticks across 10 seeds; run with --release --ignored"]
 fn acceptance_population_persistence() {
-    persistence_run(
-        common::env_usize("MM_M2_TICKS", 1_000_000) as u64,
-        &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-    );
+    // A goal: asked of the economy that ships, not the reference.
+    common::with_latest(|| {
+        persistence_run(
+            common::env_usize("MM_M2_TICKS", 1_000_000) as u64,
+            &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        );
+    })
 }
 
 #[test]
@@ -337,7 +340,7 @@ fn selection_run(ticks: u64, seeds: &[u64]) -> usize {
         let mut world = World::new(petri(*seed)).unwrap();
         world.set_biology(BiologyConfig {
             mutation: MutationRates::none(),
-            ..BiologyConfig::default()
+            ..common::biology()
         });
 
         // Alternating, so neither gets the better half of the slide.
@@ -433,12 +436,15 @@ fn selection_guard() {
 #[test]
 #[ignore = "100,000 ticks across 10 seeds; run with --release --ignored"]
 fn acceptance_selection_works() {
-    let seeds = [1u64, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-    let wins = selection_run(common::env_usize("MM_M2_TICKS", 100_000) as u64, &seeds);
-    assert!(
-        wins >= 9,
-        "the more efficient strain reached >90% in only {wins} of 10 seeds"
-    );
+    // A goal: asked of the economy that ships, not the reference.
+    common::with_latest(|| {
+        let seeds = [1u64, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+        let wins = selection_run(common::env_usize("MM_M2_TICKS", 100_000) as u64, &seeds);
+        assert!(
+            wins >= 9,
+            "the more efficient strain reached >90% in only {wins} of 10 seeds"
+        );
+    })
 }
 
 // ---------------------------------------------------------------------------------------
@@ -487,8 +493,8 @@ fn fidelity_run(ticks: u64, seed: u64, fluctuating: bool) -> Option<(i64, i64)> 
     }
     let mut world = World::new(scenario).unwrap();
     world.set_biology(BiologyConfig {
-        mutation: MutationRates::default(),
-        ..BiologyConfig::default()
+        mutation: common::mutation(),
+        ..common::biology()
     });
     seed_ancestors(&mut world, &bytes, 12);
 
@@ -554,20 +560,23 @@ fn fidelity_is_a_trait_the_genome_controls() {
 #[test]
 #[ignore = "1,000,000 ticks, stable and fluctuating, across 10 seeds; --release --ignored"]
 fn acceptance_mutation_rate_evolves() {
-    let seeds = [1u64, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-    let ticks = common::env_usize("MM_M2_TICKS", 1_000_000) as u64;
-    let (stable, fluctuating) = fidelity_report(ticks, &seeds);
-    eprintln!("mean drift: stable {stable:+}, fluctuating {fluctuating:+}");
-    assert!(
-        stable > 0,
-        "fidelity fell by {} in a stable world, where preserving a working genome should pay",
-        -stable
-    );
-    assert!(
-        stable > fluctuating,
-        "fidelity rose at least as fast in a fluctuating world ({fluctuating:+}) as in a \
-         stable one ({stable:+}); the environment is not reaching selection"
-    );
+    // A goal: asked of the economy that ships, not the reference.
+    common::with_latest(|| {
+        let seeds = [1u64, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+        let ticks = common::env_usize("MM_M2_TICKS", 1_000_000) as u64;
+        let (stable, fluctuating) = fidelity_report(ticks, &seeds);
+        eprintln!("mean drift: stable {stable:+}, fluctuating {fluctuating:+}");
+        assert!(
+            stable > 0,
+            "fidelity fell by {} in a stable world, where preserving a working genome should pay",
+            -stable
+        );
+        assert!(
+            stable > fluctuating,
+            "fidelity rose at least as fast in a fluctuating world ({fluctuating:+}) as in a \
+             stable one ({stable:+}); the environment is not reaching selection"
+        );
+    })
 }
 
 // ---------------------------------------------------------------------------------------
@@ -588,8 +597,8 @@ fn hash_after(ticks: u64, threads: usize) -> u64 {
         let bytes = assemble("ancestor.mm");
         let mut world = World::new(petri(7)).unwrap();
         world.set_biology(BiologyConfig {
-            mutation: MutationRates::default(),
-            ..BiologyConfig::default()
+            mutation: common::mutation(),
+            ..common::biology()
         });
         seed_ancestors(&mut world, &bytes, 12);
         for _ in 0..ticks {

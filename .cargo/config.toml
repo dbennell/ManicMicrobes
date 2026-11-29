@@ -1,25 +1,38 @@
-# Test aliases.
+# Test aliases, by group. `CLAUDE.md`, "Test groups", is the account, and
+# `tests/hard_rules.rs::every_test_file_is_in_exactly_one_group_and_obeys_it` holds these lists to
+# the ones written there — a test file in no alias is a test nobody runs.
 #
-# `cargo test --workspace` takes the better part of an hour, and almost all of it is four
-# binaries: the evolutionary acceptance runs of M2, M3, M5 and M8, which simulate hundreds of
-# thousands of ticks across ten seeds because that is what "chemotaxis evolves in at least N of
-# 10 seeds" means. They are the point of the project and they are not negotiable, but they are
-# also not something to sit through between two edits to a shader.
+#   cargo foundations  invariants no economy may break: totality, conservation, determinism,
+#                      round-trip, the layer rules, and that a published economy never moves.
+#                      Run against the *latest* economy.
+#   cargo fast         foundations and every mechanism test but the four slow binaries. Every
+#                      push, the pre-push hook, CI. About a minute in release.
+#   cargo slow         the four slow mechanism binaries (populations over many thousands of
+#                      ticks), before a commit that touches the engine.
+#   cargo goals        the milestone acceptance tests, against the latest economy: does evolution
+#                      do what it was built for. Nightly. Hours.
+#   cargo report       what the latest economy does, observed rather than asserted. Nightly.
+#   cargo full         everything that is not ignored.
 #
-# Everything else — around five hundred tests, including every unit test, the totality fuzz, the
-# hard-rule guards and the determinism suite — runs in seconds rather than minutes in release.
-# Measured at 497 passing across thirteen binaries in under seven seconds on twenty cores; the
-# count is worth keeping loose here, because it is wrong again by the next milestone.
-#
-#   cargo fast    the inner loop, after every change
-#   cargo slow    the four long runs, before a commit
-#   cargo full    everything, as CI runs it
-#
-# Release, deliberately. These tests branch on `cfg!(debug_assertions)` to run shorter
-# simulations in debug, so a debug run is both less thorough *and* slower in wall-clock — the
-# worst of the trade rather than either side of it.
+# Mechanism tests read `economy::REFERENCE`, never the defaults, so the defaults are free to move.
+# Release throughout: tests branch on `cfg!(debug_assertions)` to run shorter simulations in
+# debug, so a debug run is both less thorough *and* slower in wall-clock.
 
 [alias]
+foundations = [
+    "test", "--release",
+    "-p", "mm-core", "-p", "mm-asm",
+    "--test", "determinism",
+    "--test", "hard_rules",
+    "--test", "vm_semantics",
+    "--test", "saturation",
+    "--test", "degenerate_encoding",
+    "--test", "totality_fuzz",
+    "--test", "m1_substrate",
+    "--test", "economy",
+    "--test", "roundtrip",
+]
+
 fast = [
     "test", "--release",
     "-p", "mm-core", "-p", "mm-asm",
@@ -31,10 +44,40 @@ fast = [
     "--test", "degenerate_encoding",
     "--test", "totality_fuzz",
     "--test", "m1_substrate",
+    "--test", "economy",
+    "--test", "roundtrip",
+    "--test", "badges",
+    "--test", "balance",
+    "--test", "barriers",
+    "--test", "calcite",
+    "--test", "carbonate",
+    "--test", "ciliary_probe",
+    "--test", "dormancy",
+    "--test", "editing",
+    "--test", "emission",
+    "--test", "engulf",
+    "--test", "flux",
+    "--test", "hunting_books",
+    "--test", "hunting_probe",
+    "--test", "interior_digestion",
+    "--test", "light_resolution",
+    "--test", "lineage_census",
+    "--test", "m10_pathways",
     "--test", "m5_fingerprint",
     "--test", "m6_arena",
     "--test", "m7_junctions",
-    "--test", "m10_pathways",
+    "--test", "meal_compartments",
+    "--test", "mineral_walls",
+    "--test", "nitrogen",
+    "--test", "reflex_probe",
+    "--test", "seam_slots",
+    "--test", "senses",
+    "--test", "shell",
+    "--test", "sponge",
+    "--test", "upper_half",
+    "--test", "predation",
+    "--test", "autotrophy",
+    "--test", "senescence",
 ]
 
 # `cargo fast` is `-p mm-core -p mm-asm`, and this one lives in mm-app: the guard that the build
@@ -51,6 +94,31 @@ slow = [
 ]
 
 full = ["test", "--release", "--workspace"]
+
+# The goals: every `acceptance_*` that asks whether evolution does what the project was built for,
+# against the latest economy. `tests/goals.rs` holds the ecology's — variety, a ranking that
+# differs by world, something living by eating, a hunter holding its own, turnover — and the
+# milestone files hold the rest. Long: the nightly workflow shortens the milestone runs through
+# their `MM_M*_TICKS` knobs. `acceptance_determinism_with_life` is a foundation at length, not a
+# goal, and is left to `cargo full --ignored`.
+goals = [
+    "test", "--release", "-p", "mm-core",
+    "--test", "goals",
+    "--test", "m2_life",
+    "--test", "m3_chemotaxis",
+    "--test", "m7_junctions",
+    "--test", "m8_ecology",
+    "--", "--ignored", "acceptance_", "--skip", "acceptance_determinism_with_life", "--nocapture",
+]
+
+# The balance report and the regime matrix: what the latest economy does to the shipped worlds and
+# genomes, printed, never asserted. `REPORT  BROKEN` lines are claims the numbers no longer hold —
+# information for whoever is publishing the next economy, not a failure.
+report = [
+    "test", "--release", "-p", "mm-core",
+    "--test", "balance_report", "--test", "regime_matrix",
+    "--", "--ignored", "--nocapture", "--test-threads=4",
+]
 
 # The gates build, which is not the same question as the gates pass.
 #

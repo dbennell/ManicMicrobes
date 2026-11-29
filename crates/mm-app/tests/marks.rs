@@ -14,12 +14,12 @@ fn slide() -> Slide {
         seed: 3,
         width: 16,
         height: 16,
-        ..Scenario::default()
+        ..Scenario::reference()
     })
     .expect("slide");
     let biology = mm_core::biology::BiologyConfig {
         mutation: MutationRates::none(),
-        ..mm_core::biology::BiologyConfig::default()
+        ..mm_core::biology::BiologyConfig::reference()
     };
     slide.world_mut().set_biology(biology);
     slide

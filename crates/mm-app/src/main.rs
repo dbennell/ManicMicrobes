@@ -956,6 +956,8 @@ struct Draft {
     /// The engine's own numbers, held rather than rebuilt: the draft is made once when the
     /// editor opens and read every frame.
     engine: BiologyConfig,
+    /// The economy the scenario is stamped with, which `engine` is.
+    economy: u16,
     /// Which of the three the `was` column compares against.
     against: Baseline,
     /// The row the context column is explaining, by path.
@@ -1398,6 +1400,19 @@ fn seed_into(slide: &mut Slide, founders: u32) -> u32 {
             None => eprintln!("scenario asks for {}, which did not assemble", who.genome),
         }
     }
+    // Named a community and got none of it. Only `ancestor.mm` is compiled in — see `ANCESTOR`,
+    // and the argument there that a default depending on the filesystem is not a default — so an
+    // installed binary with no `genomes/` beside it resolves nothing, and until this existed the
+    // result was an empty dish rather than the fallback the empty-`inhabitants` case has always
+    // had. That is the one way a scenario naming *more* life than the default could end up with
+    // less, which is exactly backwards.
+    if resolved.is_empty() {
+        eprintln!("none of the scenario's inhabitants assembled; seeding the ancestor instead");
+        return match ancestor_genome() {
+            Some(bytes) => slide.world_mut().place_founders(&bytes, founders),
+            None => 0,
+        };
+    }
     let members: Vec<(&[u8], u32, mm_core::Placement)> = resolved
         .iter()
         .map(|(bytes, count, place)| (bytes.as_slice(), *count, *place))
@@ -1488,6 +1503,40 @@ fn slide_size() -> u32 {
 fn petri_of(size: u32) -> Scenario {
     Scenario {
         name: "petri".to_string(),
+        // **Three ways of making a living, not one.** The slide the microscope opens on was a
+        // lone ancestor, and `docs/ZOO.md` §10.1 is about what that costs: fifteen of the twenty
+        // shipped scenarios named no inhabitants either, so almost every world in the library
+        // was a monoculture by *authoring* rather than by ecology, and the first thing anybody
+        // ever saw was the one arrangement guaranteed to hold still. Measured on the soup, the
+        // same physics with a community seeded into it carries 168 distinct genomes against 63.
+        //
+        // `engulfer.mm` because it is the one predator measured to invade a settled slide rather
+        // than merely survive on one — twelve of them take a slide of 3,830 ancestors to
+        // extinction (§10.4) — and `scavenger.mm` because a slide with a predator on it makes
+        // carrion, and something should be living off it.
+        //
+        // Counts, not a balance: the ancestors are most of it because they are the thing being
+        // eaten, and a predator seeded at parity eats its way through the founders before either
+        // has a population. The genomes are resolved from `genomes/` and a build that cannot find
+        // them falls back to the compiled-in ancestor rather than to an empty dish — see
+        // `seed_into`, which is where that used to go wrong.
+        inhabitants: vec![
+            mm_core::Inhabitant {
+                genome: "ancestor.mm".to_string(),
+                count: 24,
+                place: mm_core::Placement::Spread,
+            },
+            mm_core::Inhabitant {
+                genome: "scavenger.mm".to_string(),
+                count: 8,
+                place: mm_core::Placement::Spread,
+            },
+            mm_core::Inhabitant {
+                genome: "engulfer.mm".to_string(),
+                count: 8,
+                place: mm_core::Placement::Spread,
+            },
+        ],
         ..library::NewWorld {
             size,
             ..Default::default()
@@ -8162,7 +8211,7 @@ fn parameters_body(ui: &mut egui::Ui, sim: &mut SlideRes, view: &mut View) {
     if sim.draft.is_none() {
         // Scoped so the engine's lock is let go before the filesystem is touched below: reading
         // a directory while holding the simulation is a stall the slide would show.
-        let (live, founding, named, founding_rules) = {
+        let (live, founding, named, founding_rules, economy) = {
             let held = sim.engine.handle();
             let slide = held.slide();
             let scenario = slide.world().scenario();
@@ -8171,6 +8220,7 @@ fn parameters_body(ui: &mut egui::Ui, sim: &mut SlideRes, view: &mut View) {
                 scenario.biology.clone(),
                 scenario.ruleset.clone(),
                 mm_core::ruleset::Rules::of(scenario),
+                scenario.economy,
             )
         };
 
@@ -8181,11 +8231,23 @@ fn parameters_body(ui: &mut egui::Ui, sim: &mut SlideRes, view: &mut View) {
         // The whole of the named set, or the engine's own numbers when it names none — and also
         // when it names one this library no longer has, which the page says out loud rather than
         // reporting a layer that moves nothing.
-        let ruled_rules = choices
-            .iter()
-            .find(|c| c.name == named)
-            .map_or_else(mm_core::ruleset::Rules::default, |c| c.rules.clone());
-        let engine_rules = mm_core::ruleset::Rules::default();
+        // The bottom layer is the economy the scenario is stamped with, not the bare defaults: a
+        // world written under an older economy reads its unchanged numbers from that one. A
+        // ruleset is a diff, so it is moved onto that economy the way a file naming both is.
+        let engine_rules = mm_core::economy::rules(economy).unwrap_or_default();
+        let ruled_rules = choices.iter().find(|c| c.name == named).map_or_else(
+            || engine_rules.clone(),
+            |c| {
+                let mut r = engine_rules.clone();
+                let latest = mm_core::ruleset::Rules::default();
+                for (path, value) in mm_core::params::diff(&latest, &c.rules) {
+                    if let Some(moved) = mm_core::params::set(&r, &path, value) {
+                        r = moved;
+                    }
+                }
+                r
+            },
+        );
         let ruleset_moves = mm_core::params::diff(&engine_rules, &ruled_rules).len();
         let scenario_moves = mm_core::params::diff(&ruled_rules, &founding_rules).len();
         let ruled = ruled_rules.biology;
@@ -8196,7 +8258,8 @@ fn parameters_body(ui: &mut egui::Ui, sim: &mut SlideRes, view: &mut View) {
             founding,
             ruleset: named,
             ruled,
-            engine: BiologyConfig::default(),
+            engine: engine_rules.biology.clone(),
+            economy,
             against: Baseline::Scenario,
             focus: None,
             choices,
@@ -9112,7 +9175,7 @@ impl ParamDetail {
                 layers.push((label, reading));
             }
         };
-        push("engine".to_string(), &draft.engine);
+        push(format!("economy {}", draft.economy), &draft.engine);
         if !draft.ruleset.is_empty() {
             push(format!("ruleset · {}", draft.ruleset), &draft.ruled);
         }

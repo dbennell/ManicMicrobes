@@ -32,7 +32,6 @@ use crate::cell::{CellId, CellSeed};
 use crate::fixed::{pos, q10};
 use crate::light::CurrentField;
 use crate::mutation::MutationRates;
-use crate::organelle::{Organelle, OrganelleType};
 use crate::phylogeny::SpeciesId;
 use crate::scenario::{Scenario, Seeding};
 use crate::world::World;
@@ -335,13 +334,8 @@ pub fn setup(rules: &MatchRules, left: &Entry, right: &Entry) -> Result<World, A
                 }
             };
             if let Some(i) = world.cells_mut().index(id) {
-                let cells = world.cells_mut();
                 // Both sides start with the same body, so the match is about the code.
-                cells.slots_mut(i)[1] = Organelle::finished(OrganelleType::Nucleus, 64);
-                cells.slots_mut(i)[2] = Organelle::finished(OrganelleType::Mitochondrion, 50);
-                cells.slots_mut(i)[3] = Organelle::finished(OrganelleType::Chloroplast, 60);
-                cells.interior_mut(i)[11] = q10(40);
-                cells.interior_mut(i)[14] = q10(40);
+                world.fit_founder(i, 64);
             }
         }
     }

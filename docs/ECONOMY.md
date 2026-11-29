@@ -18,6 +18,12 @@ cargo test --release -p mm-core --test economy_probe -- --ignored --nocapture --
 
 ## 0. Where this stands, for whoever comes back to it
 
+> **Economy 2 ships now, and §20 is the account.** Everything from §1 to §19 measures economy 1,
+> which is frozen in `crates/mm-core/economies/1.ron` and is what the mechanism tests still run on.
+> Its findings are why economy 2 is what it is — a kill feeds the killer, a pinned cell can be
+> swallowed, a founder is what its genome makes it, a mitochondrion has room only food can fill,
+> and a jam costs the jammed — but its *numbers* describe a world that no longer ships.
+
 This document has grown by measurement, and several of its later sections **correct earlier
 ones**. Read this page before trusting anything below it.
 
@@ -2183,3 +2189,466 @@ panel has to be re-cut.
 
 **Neither number is a result.** A half and an eighth are first cuts with reasons, not measurements.
 `mm_core::balance` decides them.
+
+---
+
+## 19. §1's books measure the engine, not the meal
+
+§1's table is the one most of this document reasons from, and its central observation — *"the
+books of every shipped organism have the same top line"*, a `gross` of 1,200 across all fourteen —
+is a property of the instrument rather than of the economy.
+
+**`books` computes `gross` from the mitochondrion's respiratory capacity.** It walks the loadout,
+finds the mitochondria, multiplies throughput by the substrate's latent yield, and stops. That is
+what the engine *could* burn if it were fed, and it carries no term at all for where the fuel came
+from. Every shipped genome builds a `param 50` mitochondrion, so every shipped genome reads the
+same number **whatever it eats**. The flatness is not evidence that nothing earns differently; it
+is the column being about the engine.
+
+The dish compounds it: one founder, alone, in a lit and otherwise empty world. A weapon there is
+pure cost by construction, because there is nothing to use it on. `docs/ZOO.md` §10.11 records
+what that cost — the 25-to-45-per-cent "deficit" the armed genomes carry in §1 is the price of an
+option the measurement gives them no way to exercise, and four mechanisms were built to close a
+gap that closes on its own the moment there is prey in front of them.
+
+### 19.1 What they actually acquire, which is almost nothing
+
+`economy_probe::what_every_loadout_earns_with_something_to_eat` measures acquisition instead of
+capacity: twelve founders of each against twenty-four ancestors, 30,000 ticks, reported per
+**cell-tick** so a lineage is not flattered by having grown. Only the focal lineage can digest, so
+the slide-wide ecology counters are its own.
+
+```text
+  genome       slide  focal  upkeep  eaten/ct  scaveng  drawn  swallowed
+  scavenger      798    228     309         0        0      0          0
+  sentinel       518    492     497         1        1      0          0
+  engulfer       919     15     621         0        0      0          0
+  hunter         871      0       0         0        0      0          0
+```
+
+**No shipped genome derives measurable income from eating.** The best of them, `sentinel.mm`,
+takes 492 of 518 cells on the slide while acquiring **one `Q10` per cell-tick against an upkeep of
+497** — two parts in a thousand of its own bill.
+
+### 19.2 So the sentinel is not a predator, it is a weapon that clears neighbours
+
+It wins, and it does not win by feeding. What a spike does that pays is *kill*, and a dead
+neighbour is one fewer claim on the light, the carbon and — on a slide where 190 divisions are
+refused per birth (`docs/ZOO.md` §10.3) — the room. The meal is incidental; the vacancy is the
+income. That is consistent with the wound counts, which are enormous where the armed lineage wins:
+1,059,194 on `the_open_water` and 547,737 on `archipelago_control`, against 126 swallowings on the
+soup.
+
+Which is worth stating plainly because it changes what "the food web has a second level" would
+mean. There is no trophic transfer here to speak of. There is competitive exclusion by violence,
+which looks like predation in the census — the guild columns count spikes, not meals — and is a
+different thing in the books.
+
+**A caveat on the harness.** The `ancestor` row of that table reads a focal cohort of zero, and it
+is not extinction: `Phylogeny::found` merges by fingerprint, so seeding the same genome as both
+prey and focal gives one root and `Cohort` cannot tell the two arms apart — its own documentation
+says so. Reading the ancestor against itself needs `found_distinct`, which is what the arena uses
+and this probe does not.
+
+
+---
+
+## 20. Economy 2, and how it was chosen
+
+*The first economy published under `crates/mm-core/src/economy.rs`. Economy 1 is every number
+this document measured up to §19; it is frozen in `crates/mm-core/economies/1.ron`, and the
+mechanism tests still run on it. Economy 2 is what ships.*
+
+### 20.1 What changed, and the one finding each answers
+
+| parameter | economy 1 | economy 2 | answers |
+| --- | ---: | ---: | --- |
+| `ecology.kill_feeds_killer` | off | **on** | §19 — a spike kill fed the water; the winning armed lineage ate 1 `Q10` per cell-tick against an upkeep of 497 |
+| `ecology.engulf_crowd_relief` | 0 | 256 | ZOO.md §10.3 — a grown slide is cells stuck at one mass, so twice-the-bulk was never met |
+| `ecology.engulf_ratio_floor` | 2.0 | 1.25 | the least a mouthful falls to for a pinned victim |
+| `founder_chloroplast` | 60 | **0** | ZOO.md §3 — every founder was handed a chloroplast, so every lineage began a plant |
+| `metabolism.rates.throughput_per_param` | 32 | **64** | §1 — one rate for both engines meant every lit cell fixed more than it could burn, so food was redundant to it |
+| `ecology.crowding_damage` | 0 | 16 | ZOO.md §10.2 — a jammed slide was a photograph |
+
+`photosynthesis_per_param` is new and stays at economy 1's rate. Its existence is what makes the
+fourth row possible: with one shared rate, doubling it doubles photosynthesis too and nothing
+changes. Now a param-50 mitochondrion burns more than a param-60 chloroplast fixes — a lit cell is
+limited by its light, and the spare capacity is something only food can fill
+(`tests/autotrophy.rs`: a fed plant earns nothing more at economy 1's rates, over a fifth more once
+there is room). `senescence` is new and stays at zero — see 20.3.
+
+### 20.2 How the values were chosen: three rounds of the regime matrix
+
+Eight worlds, seven archetypes seeded together (`ghoul.mm` and `stalker.mm` added to the five of
+ZOO.md §5), 60,000 ticks, one seed per world. "Present" is a lineage at 50‰ or more. One seed per
+world, so read the shape, not the units.
+
+```text
+                                      present  monocultures  extinct   eaten   soup turnover
+  economy 1                                18        2          0        ~800        588
+  round 1  photosynthesis halved            —      3 of 6       2           —          —
+           ... and light occlusion          —      4 of 6       2           —          —
+  round 2  r1  kill feeds, crowd engulf    16        3          0        ~680          —
+           r2  ... no free chloroplast     15        4          0        ~450          —
+           r3  ... mitochondrion x2        20        2          0     ~23,700          3
+           r4  ... senescence 3072         11      1 of 6       2      ~2,650          —
+           r5  ... light occlusion          9      5 of 6       2      ~6,150          —
+  round 3  r3 + senescence 512             15      0 of 6       2     ~31,000        166
+           r3 + senescence 1024            13      3 of 7       1     ~31,000        251
+           r3 + crowding damage 16         20        2          0     ~24,000         54   <- economy 2
+```
+
+Three things this table says, in order of how much they matter.
+
+**Every uniform cut emptied a world.** Halving photosynthesis — the obvious way to make a plant
+light-limited — took `seasons` and `the_scattering` to zero and the armed lineages with them, on
+both draft arms. So did senescence at every strength tried, and light occlusion. That is
+ZOO.md §10.5's rule again, met three more times: a cost everybody pays lands on the costliest
+loadout and the dimmest world first. The same gap opened from the other side — *more* room in the
+mitochondrion rather than *less* light — costs nobody anything, and is a scale economy only an
+eater can use. It is the only one of the six that raised the count of lineages present.
+
+**Meals went up thirtyfold.** 800 cells eaten across the eight worlds in economy 1, about 24,000
+in economy 2, nearly all of it from the mitochondrion row: a full stomach is finally worth more
+than a chloroplast's ration. The engulfer, which had never held ground anywhere, holds 5–25% on
+four worlds.
+
+**The turnover lever is the one that costs only the jammed.** r3 alone left the soup at three
+deaths per million cell-ticks — a photograph. Senescence fixed that and killed the dim worlds,
+because in a dim world every cell is poor. Crowding damage charges only cells pressed against
+their neighbours: the soup went to 54, nothing went extinct, and on that slide five strategies
+coexist, the sentinel at 9% and the engulfer at 25%.
+
+### 20.3 What stays off, and why that is not §1's habit
+
+`senescence` (`tests/senescence.rs`) and `light_occlusion` are built, tested and at zero. Not to
+protect a measurement taken without them — economy 2 moved every number this document quotes —
+but because measured *with* economy 2 each one emptied worlds. They are parameters for a scenario
+about ageing or about shade to ask for, and candidates for economy 3 once something makes the dim
+worlds richer.
+
+### 20.4 The goals, both economies, ten seeds
+
+`tests/goals.rs`, eight worlds by ten seeds by 60,000 ticks, the seven archetypes seeded together.
+Economy 1 was run from the commit before economy 2 was published.
+
+```text
+                                       economy 1      economy 2
+  more than one way to live            10 of 10       10 of 10
+  the ranking differs by world         10 of 10        9 of 10
+  something lives by eating             0 of 10        0 of 10     (as tightened; see below)
+  a hunter holds its own                2 of 10        9 of 10     <- the one that moved
+  the slide turns over                  9 of 10        8 of 10
+
+  cells eaten, all 80 bouts                 745         67,351
+  lineages present per world, mean         1.99           2.35
+  monocultures (one lineage ≥ 950‰)      27 of 80       23 of 80
+  engulfer present                          0             24
+  sentinel present                         17             15
+  stalker / ghoul present                 0 / 1          1 / 0
+```
+
+**The one that moved is the one that mattered.** Economy 1 had an armed lineage on the slide as
+often as economy 2 does — seventeen bouts against fifteen — but in only two seeds did it share a
+world with anything being eaten; it held ground by killing and leaving the body to the plants.
+Economy 2's armed lineages eat, in nine seeds of ten, and the engulfer — present nowhere before —
+is present in a quarter of all bouts. Meals are up ninetyfold.
+
+**Two of the five do not discriminate, and that is information about the goals.** Economy 1
+already held more than one way to live and a ranking that differed by world, which is
+ZOO.md §10.15's finding — the library *was* differentiated, by plants and filter feeders.
+
+**"Something lives by eating" did not discriminate either, until it was tightened, and then
+neither economy passes it.** As first written it counted any lineage mostly without a
+chloroplast, which an osmotroph or a plant gone pale in the shade satisfies; both economies
+passed ten of ten. It now also asks that the lineage mostly carry a lysosome or a spike. Re-run
+on both, all 160 bouts: **not one lineage, at any share, on any world, lives without light.** The
+nightly run is red on this goal, and it is meant to be — it is the next thing the economy has to
+make possible, and it is said below.
+
+### 20.5 What is still missing, as findings
+
+- **The roaming hunter.** `stalker.mm` — eyes, cilia and a spike — is present in one bout of
+  eighty. ZOO.md §10.13's diagnosis stands: on a slide this crowded the prey is already touching
+  you, so a touch sensor (`sentinel.mm`) does the job for a third of the upkeep. A roamer needs a
+  world sparse enough to search and rich enough to feed one, and the library has nothing between
+  the soup and `the_scattering`'s cliff. That is a scenario to author next, not a price to move.
+- **The pure heterotroph.** `ghoul.mm` — the scavenger without a chloroplast — holds nowhere in
+  either economy. Economy 2 lets a mitochondrion burn more than light can supply, but a cell with
+  *no* light income has to cover its whole bill from carrion, and carrion is now mostly eaten by
+  whoever made the kill. The engulfer is the heterotroph that lives — it carries a chloroplast and
+  tops up.
+- **Turnover on the big rich slides.** `the_open_water` settles at 13–19 deaths per million
+  cell-ticks and the soup at 14–84: crowding damage at 16 is enough to keep most worlds moving and
+  not those. The parameter starving it is `crowding_damage` against `split_pressure` on slides
+  where light is uniform and plentiful.
+
+---
+
+## 21. Living without light, and economy 3
+
+### 21.1 What the goals were counting
+
+`heterotroph_probe::what_the_pale_lineages_are` opened up the lineages §20.4's first "lives by
+eating" goal had found living without light. They were **hulks**: in every lineage the cells with
+an active mitochondrion were the cells with an active chloroplast, and the rest — 60 to 80 per cent
+of some lineages — had neither. Old (median age five to six and a half thousand ticks, against a
+generation of about 250), inert, spending an endowment nothing replaces. Every goal that counted
+cells counted them. The goals now count **working cells** only, and a heterotroph is a working cell
+that burns what it did not fix: an active mitochondrion, no active chloroplast — swallowed,
+digested or absorbed, all three are eating.
+
+And `place_community` founded cohorts by SimHash fingerprint, which two different genomes can share:
+`osmotroph.mm` and `sponge.mm` did, and every count for one was the count for both. A light-free
+cohort folded into a plant one can never read as living without light. Two labels are two lineages
+now.
+
+### 21.2 Four ways to live without light, and why none of them did
+
+`heterotroph_probe`, economy 2, each body followed to its death:
+
+| body | eats | what happened | why |
+| --- | --- | --- | --- |
+| `ghoul.mm` | carrion | dead within 2,000 ticks, seeded or introduced | a carrion-eater sees a neighbour die every few thousand ticks; it needs a meal every ninety |
+| devourer (engulfer, no chloroplast) | whole cells | as a built, fed adult, a few dozen meals then dead by 4,000 | a jammed slide divides about once per 24,000 ticks a cell: a vacancy refills too slowly to feed a predator that cannot move |
+| stabber (sentinel, no chloroplast) | whole cells | ate thousands, and dwindled | 644 of 677 born were killed and eaten by their own kind: a spike hits everything in reach |
+| `osmotroph.mm` | dissolved sugar | gone by the first sample | since economy 2 a plant burns everything it fixes and spills almost nothing |
+
+A kin-counting touch reading (would have been ISA 17) was built for the stabber and reverted: it
+turned the cannibalism into starvation, because in a jam a daughter stays beside her mother for
+ever and a mother who will not stab near kin never stabs again. A sessile spike cannot live beside
+its own offspring, whatever it can sense.
+
+### 21.3 The estuary, and the osmotroph that lives in it
+
+Every one of those failures was a want of food *flow*. Every world in the library fed its cells
+light and minerals only, so the only food was what plants made, and a heterotroph's constraint
+bound everywhere at once. `scenarios/the_estuary.ron` is the place where it binds loosest — the
+soup with a river of dissolved sugar along one edge — and getting a lineage to live there found
+four more faults, each by following a cell to its death:
+
+1. **The genome hoarded.** It ate sixty sugar a cycle and divided at the ancestor's threshold; a
+   daughter is born with half her mother's cytoplasm and no organelles, so she inherited a turgor
+   bill and forty units to pay it with. It eats what it can burn now and divides at 255.
+2. **The daughters grew before they could eat.** Growth is automatic and costs energy, and in open
+   water a newborn grew from mass 15 to 230 while her mitochondrion waited for carbon the growth
+   kept taking. The engine is built first now and carbon is eaten sparingly. (A plant's daughter is
+   born into a jam, where growth is frozen, and never finds this out.)
+3. **The river made a dead zone.** It carried sugar and no oxygen, and the cells living on it used
+   the oxidant up and starved holding food they could not burn — what an over-fed river mouth does
+   in the world. The river carries oxygen too now.
+4. **The bay started empty.** The river took thousands of ticks to reach most of it, and in three
+   seeds of ten no founder landed close enough. It starts as a river that has always been flowing
+   leaves it.
+
+Alone with plants, the osmotroph then holds 252 working cells, a quarter of the bay, steady to
+t=60,000. In the full community it is also prey — where an armed lineage thrives, it is smaller.
+
+### 21.4 The goals, and the dial that will not satisfy all five
+
+The nine-world goals on economy 2 with the estuary, ten seeds by 60,000 ticks, counted by working
+cells:
+
+```text
+  more than one way to live      10 of 10
+  the ranking differs by world    7 of 10
+  something lives by eating       7 of 10     osmotroph.mm in the estuary; 0 of 10 before it
+  a hunter holds its own         10 of 10
+  the slide turns over            5 of 10     the open water is a near-photograph in nine seeds,
+                                              and the estuary the second one in four
+```
+
+The estuary cost the turnover goal: a fed, lit, still bay jams like the soup. Five things were
+tried, each over ten seeds, and **none was shipped**, because each traded one goal for another:
+
+```text
+                                   ranking   eating   turnover
+  economy 2 + estuary (ships)       7/10      7/10      5/10
+  crowding damage 40                3/10     10/10      5/10
+  crowding damage 48                3/10     10/10      8/10
+  crowding damage 64                3/10     10/10     10/10
+  light occlusion 32 (eight worlds) 2/10       —        9/10
+  a tidal estuary                     —     worse       worse   (filter feeders take the bay)
+  a turbid estuary (light 512/384)    —        —        worse   (osmotrophs 80%, nothing dies)
+```
+
+**The finding: along the crowding-damage dial, turnover and the ranking pull against each other.**
+A cheap jam is what keeps `the_lean_water` a filter feeder's world — sponges sit in place and are
+the first thing a jam cost charges — and it leaves the calm, rich worlds frozen. A dear jam turns
+every world over, lets the osmotroph hold the estuary in every seed and the hunters thrive, and hands
+the plant one world too many: in every seed that failed at 64, the plant won seven of nine where the
+goal allows six. Economy 2 stays published, because the ranking goal is the one that asks the
+question this project was rebuilt to answer — whether the winners are anything but plants.
+
+That is where the parameter search was stopped, deliberately. Crowding damage 64 with a mildly
+turbid estuary (light 768) turned the bay over in every seed and had the sentinel winning it in four,
+and was still short on the ranking; going on from there would have been tuning a world until a goal
+passed, which `CLAUDE.md` says not to do. What would actually resolve it is a mechanism rather than a
+number: a turnover cost that does not fall on sessile filter feeders first, or a way for the open
+water — the one world that is a near-photograph in every economy tried — to stop jamming.
+
+### 21.5 What is still missing
+
+- **The roaming hunter.** `stalker.mm` holds ground in almost no bout. A roamer needs a world sparse
+  enough to search and rich enough to feed it; nothing in the library is between the soup and
+  `the_scattering`'s cliff.
+- **A predator that lives without light.** The osmotroph eats what is dissolved; nothing yet makes
+  a living by catching other cells with no light income of its own. 21.2 says why the sessile ones
+  cannot, and a motile one has not been written against economy 2's mitochondrion.
+- **The open water** settles near a photograph under every economy tried.
+- **Turnover without a uniform cost** — 21.4.
+
+---
+
+## 22. The whole library, light per area, and the worlds that are frozen by construction
+
+### 22.1 The goals are asked of every curated world
+
+They were asked of nine hand-picked worlds, "one of each kind". A goal about whether the ranking
+differs by world should not depend on somebody's choice of which worlds to ask, so `tests/goals.rs`
+now uses the same twenty-one curated worlds as `acceptance_no_degenerate_optimum`, kept in step
+with `scenarios/` by `the_library_list_is_the_scenarios_directory`. Every threshold kept the
+fraction it was written as; "at most one world in eight may be a photograph" is now exactly that.
+
+### 22.2 Light per area, built and measured
+
+`MetabolicRates::light_per_area` bounds what a cell can fix by the light falling on its footprint,
+`pi * radius^2` — a plant limited by light per area, literally. At 480 a mass-60 cell with the
+library's param-60 chloroplast sits exactly at its own limit and a young plant of mass thirty fixes
+about three fifths of that (`tests/autotrophy.rs`). With crowding damage at 64, twenty-one worlds,
+ten seeds:
+
+```text
+                                     variety  ranking  eating  hunter  turnover
+  crowding 64                         10/10    10/10    10/10   10/10    2/10
+  crowding 64 + light per area 480    10/10    10/10    10/10   10/10    1/10
+```
+
+and under the second `the_scattering` fell to a median of one cell and `the_slow_gyre` to none. A
+cap on what a plant can fix is a cost every plant pays, and it lands on the dimmest worlds first —
+§10.5's rule once more. It stays a parameter, at zero.
+
+### 22.3 Economy 3: crowding damage at 64
+
+Over the whole library the trade §21.4 found on nine worlds disappears — the ranking holds at ten
+seeds of ten either way — and what is left is the comparison:
+
+```text
+                                  variety  ranking  eating  hunter  turnover
+  economy 2 (crowding 16)          10/10    10/10    7/10    10/10    0/10
+  economy 3 (crowding 64)          10/10    10/10   10/10    10/10    2/10
+```
+
+so economy 3 is published with `crowding_damage` at 64 and nothing else moved. It does cost one
+world: `the_slow_gyre`, which economy 2 keeps at about 2,400 cells, is dying under it.
+
+### 22.4 Three worlds that do not turn over under any economy tried
+
+```text
+                        photographs, of ten seeds     why
+  the_marbles                  9–10                   rigid, thick-walled cells (membrane 255) that
+                                                      barely press on each other, so crowding damage
+                                                      hardly reaches them — the world exists to show
+                                                      that picture
+  the_short_night              8–9                    a day/night slide whose cells, fed by day, sit
+                                                      out the night and do not die
+  the_slow_gyre               (dying)                 a median of zero cells at 60,000 ticks
+```
+
+With three of twenty-one frozen in most seeds, "at most one in eight" cannot hold whatever the
+rest of the library does. That is the turnover goal's real failure on the whole library, and it is
+a property of those worlds' construction, not of a rate: crowding damage cannot reach a rigid cell,
+and nothing in the engine ends the life of a cell that can always pay its repair bill — which is
+what `senescence` was built for, and why it is the mechanism this points at, with the caveat §20
+already recorded: as built, its cost falls on the poor first and it empties the dim worlds.
+
+### 22.5 Economy 4: every cell dies of old age
+
+`senescence` could not end those worlds — it lets a cell pay to mend its age, so the poor die first
+and the sated never do. `MetabolicRates::lifespan` ends a cell at a fixed age however well it is
+doing (`tests/senescence.rs`), and a lineage lives on through daughters, who start young. Economy 4
+is economy 3 with a lifespan of 40,000 ticks. The goal was also corrected first: a world that has
+died out now counts against "the slide turns over", because a 24,000-tick lifespan passed it in
+every seed by emptying three worlds and the goal skipped empty ones.
+
+All twenty-one curated worlds, ten seeds by 60,000 ticks:
+
+```text
+                                       variety  ranking  eating  hunter  turnover  worlds that die out
+  economy 2                             10/10    10/10    7/10    10/10    0/10     none
+  economy 3 (crowding 64)               10/10    10/10   10/10    10/10    2/10     slow gyre 7/10
+  economy 3 + light per area 480        10/10    10/10   10/10    10/10    1/10     scattering, slow gyre
+  economy 3 + lifespan 24,000           10/10    10/10   10/10    10/10   (10/10)   scattering 10, slow gyre 10, seasons 5
+  economy 4 (lifespan 40,000)           10/10    10/10   10/10    10/10   10/10     scattering 9, slow gyre 10
+```
+
+(The 24,000 row's turnover was taken before the goal counted extinct worlds; under the corrected
+goal its three dead worlds fail it.)
+
+**What economy 4 costs, said plainly.** Two worlds die out: `the_slow_gyre`, which economy 3's
+crowding damage already emptied in seven seeds of ten, and `the_scattering`, whose cells at its
+light cliff divide less than once in forty thousand ticks. Both are counted against the turnover
+goal and are inside its one-in-eight tolerance. Economy 2 keeps both alive and freezes nearly half
+the library. Both worlds were calibrated against economy 1's numbers — `the_scattering`'s light was
+chosen to hold 190 cells "close to the cliff", and holds about twenty-five since economy 2 — and the
+re-measurement this economy asks for is of them: whether they should be re-authored for the economy
+that ships, or kept as the worlds that it cannot sustain.
+
+### 22.6 Economy 5: a plant limited by the light on its area, and the worlds re-measured
+
+Economy 5 is economy 4 with `light_per_area` at 640: a cell of mass forty or more with the
+library's chloroplast is never bound, and a young plant of mass thirty fixes four fifths of what
+its chloroplast could. (At 480, binding on every plant below mass sixty, it emptied the dim worlds —
+22.2.) And the two worlds that died under economy 4 were re-measured, as publishing an economy asks:
+
+- **`the_slow_gyre`'s night, 96 to 256.** Its header asks for night to be "a poor living rather than
+  no living". At 96 that was true of economy 1; under economies 3 and 4 the slide died in every
+  seed, and at 256 it holds 1,350–1,480 cells through the night.
+- **`the_scattering`, left as authored.** It exists to be sparse — about 190 cells, food that has to
+  be found — and under economies 2 to 5 that regime no longer exists: extinct at light 384, a few
+  thousand filter feeders at 416, seven and a half thousand at 512. A world whose cells divide less
+  than once in forty thousand ticks cannot coexist with a lifespan. Making it bright enough to live
+  would make it not the scattering. It is the world this economy cannot sustain, and the goals
+  count it against itself.
+
+`senescence` at 256 was measured with the rest and is not in economy 5: it emptied `seasons` in
+seven seeds of ten, because the cells that overwinter are the poorest on the slide and this form of
+ageing charges the poor first — the fifth measurement to say so.
+
+```text
+                         variety  ranking  eating  hunter  turnover  worlds that die out
+  economy 4               10/10    10/10   10/10   10/10    10/10    scattering 9, slow gyre 10
+  + senescence 256        10/10    10/10   10/10   10/10     9/10    scattering 10, seasons 7
+  economy 5               10/10    10/10   10/10   10/10    10/10    scattering 10, seasons 1
+```
+
+### 22.7 Where this was stopped, and the two decisions left open
+
+**Senescence at 64.** Measured nowhere at full length; at 256 it emptied `seasons` (22.6), and every
+strength tried before that emptied a dim world. It stays at zero in economy 5.
+
+**`the_scattering`, re-authored by a different route — measured, not shipped.** Its purpose is a
+sparse slide where food has to be found, and under a lifespan its light cliff cannot hold one
+(22.6). A scarce *mineral* can: phosphorus is needed only by the nucleus, does not diffuse, and
+returns to the water at death, so it caps how many cells can breed without starving them of
+light. At full light, three seeds each, under economy 5 with senescence at 64:
+
+```text
+  phosphorus per square    cells           turnover   notes
+  4096 (as seeded)          —              —          (the light-limited world: extinct)
+  1024                     8,300–8,800      108–142   not sparse; the stalker holds 3–9%
+   256                     7,900–8,900      117–138   not sparse
+    64                     1,070–1,410       29        sparse, five or six strategies
+    16                     1,055–7,500      29–56     one seed escapes the cap
+```
+
+At 64 it is alive, sparse and varied — and its turnover sits at 29, one under the goal's bar,
+because in a well-fed sparse world almost every cell dies of old age and a 40,000-tick lifespan
+puts the floor at about 25. Closing that gap means shortening the lifespan (24,000 emptied
+`seasons`) or moving phosphorus and lifespan against the very goal that would judge them. That
+is calibration against the measurement, and it is where the parameter search was stopped.
+
+So two decisions are left for whoever owns the worlds, not for a sweep: whether `the_scattering`
+becomes a phosphorus-limited world (and the turnover goal's bar is reconsidered for sparse,
+long-lived ones), or stays the light cliff economy 5 cannot sustain; and whether senescence is
+wanted at all now that a lifespan does its job without falling on the poor.

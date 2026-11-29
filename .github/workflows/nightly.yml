@@ -1,0 +1,106 @@
+name: Nightly
+
+# The goals and the report: the main signal (`CLAUDE.md`, "Test groups").
+#
+# `check.yml` gates every push on the foundations and the mechanisms — invariants, and mechanisms
+# measured under the frozen reference economy. Neither asks the question this project exists to
+# answer: does the economy that ships hold more than one way of making a living, does anything live
+# by eating, does a hunter hold its own, does the slide turn over. That is what runs here, every
+# night, against the latest economy, multi-seed and at least 60,000 ticks a bout.
+#
+# **A goal failing is a finding, not a broken build.** It goes in the log with which parameter
+# appears to be starving it; nobody tunes a threshold to make the night green. The report never
+# fails at all — its `REPORT BROKEN` lines are claims about the old numbers that the new ones no
+# longer hold, which is information for whoever publishes the next economy.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  goals:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The ecology: every curated world by ten seeds by 60,000 ticks.
+          - name: ecology goals
+            target: goals
+            filter: acceptance_
+          # The milestone acceptance tests, at nightly length through their own knobs. The full
+          # milestone lengths (a million ticks and more) belong to a release, not to every night.
+          - name: M2 — life, selection, mutation
+            target: m2_life
+            filter: acceptance_
+          - name: M3 — chemotaxis
+            target: m3_chemotaxis
+            filter: acceptance_chemotaxis_evolves
+          - name: M7 — differentiation
+            target: m7_junctions
+            filter: acceptance_differentiation_emerges
+          - name: M8 — ecology
+            target: m8_ecology
+            filter: acceptance_
+    env:
+      MM_GOAL_TICKS: "60000"
+      MM_M2_TICKS: "100000"
+      MM_M3_TICKS: "200000"
+      MM_M7_TICKS: "100000"
+      MM_M8_TICKS: "100000"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Toolchain
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+
+      - name: ${{ matrix.name }}
+        run: |
+          set -o pipefail
+          cargo test --locked --release -p mm-core --test ${{ matrix.target }} -- \
+            --ignored ${{ matrix.filter }} --skip acceptance_determinism_with_life --nocapture \
+            2>&1 | tee goals-${{ matrix.target }}.log
+
+      - name: Keep the log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: goals-${{ matrix.target }}
+          path: goals-${{ matrix.target }}.log
+
+  report:
+    name: Balance report
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      MM_TICKS: "60000"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Toolchain
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+
+      # Spelled out rather than `cargo report`: an alias's extra arguments land after its `--`,
+      # so `--locked` would be handed to the test binary instead of to cargo.
+      - name: The report
+        run: |
+          cargo test --locked --release -p mm-core --test balance_report --test regime_matrix -- \
+            --ignored --nocapture --test-threads=4 2>&1 | tee report.log
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: balance-report
+          path: report.log

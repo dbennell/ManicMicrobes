@@ -658,7 +658,7 @@ mod tests {
     #[test]
     fn a_matching_key_is_nearly_free_and_a_forced_join_is_not() {
         // M7 acceptance 1's arithmetic, checked directly. SPEC §8.2: consent is economic.
-        let config = JunctionConfig::default();
+        let config = JunctionConfig::reference();
         let consensual = join_cost(&config, true, 24);
         let forced = join_cost(&config, false, 24);
         assert_eq!(consensual, config.join_base_cost);
@@ -681,7 +681,7 @@ mod tests {
         let rest = POS_ONE * 4;
         join(&mut cells, ia, ib, JunctionKind::Hard, rest);
 
-        let config = JunctionConfig::default();
+        let config = JunctionConfig::reference();
         let before = distance(&cells, ia, ib);
         assert!(before > rest);
         for _ in 0..40 {
@@ -705,7 +705,7 @@ mod tests {
         let (hx0, lx0) = (cells.x[ih], cells.x[il]);
         join(&mut cells, ih, il, JunctionKind::Hard, POS_ONE * 4);
 
-        solve(&mut cells, &JunctionConfig::default(), &mut Vec::new());
+        solve(&mut cells, &JunctionConfig::reference(), &mut Vec::new());
         let heavy_moved = (cells.x[ih] - hx0).abs();
         let light_moved = (cells.x[il] - lx0).abs();
         assert!(
@@ -726,7 +726,7 @@ mod tests {
         let rest = POS_ONE * 4;
         join(&mut cells, ia, ib, JunctionKind::Hard, rest);
 
-        let config = JunctionConfig::default();
+        let config = JunctionConfig::reference();
         let mut previous = distance(&cells, ia, ib);
         let mut reversals = 0;
         let mut direction = 0i32;
@@ -757,7 +757,7 @@ mod tests {
         join(&mut cells, ia, ib, JunctionKind::Hard, POS_ONE);
         cells.despawn(b);
 
-        let broken = prune(&mut cells, &JunctionConfig::default());
+        let broken = prune(&mut cells, &JunctionConfig::reference());
         assert_eq!(broken, 1);
         assert!(!cells.junctions(ia)[0].is_some());
     }
@@ -769,7 +769,7 @@ mod tests {
         let b = spawn(&mut cells, &pool, 11, 10, 30);
         let (ia, ib) = (cells.index(a).unwrap(), cells.index(b).unwrap());
         join(&mut cells, ia, ib, JunctionKind::Soft, 0);
-        let config = JunctionConfig::default();
+        let config = JunctionConfig::reference();
         assert_eq!(
             prune(&mut cells, &config),
             0,
@@ -789,7 +789,7 @@ mod tests {
         let b = spawn(&mut cells, &pool, 11, 10, 30);
         let (ia, ib) = (cells.index(a).unwrap(), cells.index(b).unwrap());
         join(&mut cells, ia, ib, JunctionKind::Hard, POS_ONE);
-        let config = JunctionConfig::default();
+        let config = JunctionConfig::reference();
         assert_eq!(prune(&mut cells, &config), 0);
         // Well past rest + breaking_strain.
         cells.x[ib] = pos(30);

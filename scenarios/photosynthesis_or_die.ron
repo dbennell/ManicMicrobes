@@ -20,6 +20,16 @@
     current: Still,
     fluid_interval: 1,
 
+    // Water with almost nothing dissolved in it is the one place another cell's *body* is the
+    // best structural carbon on offer, so this is where an engulfer earns its slots. Measured
+    // over the library with five archetypes seeded into each world, it takes 226 permille here
+    // under these rules and 744 under `rival_light` — its best result anywhere.
+    inhabitants: [
+        (genome: "ancestor.mm", count: 16),
+        (genome: "engulfer.mm", count: 8),
+        (genome: "scavenger.mm", count: 8),
+    ],
+
     // A tenth of the soup's chemistry. Enough to get started and not enough to live on.
     seeding: [
         Uniform(chemical: 11, per_square: 40960),

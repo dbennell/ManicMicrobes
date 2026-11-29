@@ -122,6 +122,13 @@ pub struct World {
     /// tick's separation pass. Scratch in the same sense: recomputed from positions every
     /// tick, so it is excluded from equality and from the hash.
     crowding: Vec<i32>,
+    /// The far-sight lattice: summed emission per block per band, rebuilt every tick.
+    ///
+    /// Scratch, exactly as `crowding` is — derived fresh from the cells, excluded from equality,
+    /// hashing and snapshots, so hard rule 7 gains no surface. See [`crate::glow::GlowField`],
+    /// and note that it is filled by the pass that clears `emission` rather than by one of its
+    /// own.
+    glow_field: crate::glow::GlowField,
     /// How stuck each cell is, `Q10`, one unit per neighbour bottomed out on its core. Derived
     /// every physics phase like `crowding`, and read by division a phase later — a cell that was
     /// wedged last tick is still wedged, and the alternative is running the collision pass twice.
@@ -377,6 +384,7 @@ impl World {
             capacities: Vec::new(),
             core_permille: Vec::new(),
             crowding: Vec::new(),
+            glow_field: crate::glow::GlowField::default(),
             pressure: Vec::new(),
             slip: Vec::new(),
             eaten: Vec::new(),
@@ -778,13 +786,30 @@ impl World {
                 seed,
                 self.biology.ecology.spike_damage,
                 self.biology.ecology.em_range,
+                // Last tick's lattice: filled at phase 2b below, read by the sense phase here on
+                // the tick after. That is the same lag `emission` itself has — a cell reads a
+                // *completed* figure — so near and far sight agree about when "now" was.
+                &self.glow_field,
+                self.biology.ecology.far_sight,
                 self.biology.metabolism.catalogue.metabolism,
                 &self.crowding,
             );
 
             // 2b. Last tick's spending has been read by everything that was going to read it,
             //     and this tick's has not started. See `CellArena::emission`.
-            self.cells.clear_emission();
+            // 2b (cont.). And the far-sight lattice, built from the same figures on the same
+            //     walk — see `glow::GlowField`. Resized rather than assumed, because the slide
+            //     and the stride can both change under it.
+            let far = self.biology.ecology.far_sight;
+            if far.blocks > 0 {
+                let (w, h) = (self.scenario.width, self.scenario.height);
+                if !self.glow_field.fits(w, h, far.stride) {
+                    self.glow_field = crate::glow::GlowField::new(w, h, far.stride);
+                }
+                self.cells.clear_emission_into(Some(&mut self.glow_field));
+            } else {
+                self.cells.clear_emission();
+            }
 
             // 3. Resolve. Intents applied in slot order, which is cell-id order, so a
             //    contested square is allocated the same way on every machine.
@@ -1908,22 +1933,47 @@ impl World {
         members: &[(&str, &[u8], u32)],
         place: crate::Placement,
     ) -> Vec<crate::census::Cohort> {
-        let request: Vec<(&[u8], u32)> = members.iter().map(|(_, g, n)| (*g, *n)).collect();
-        let placed = self.place_cohort(&request, place);
-        members
-            .iter()
-            .enumerate()
-            .map(|(k, (label, bytes, _))| {
-                let landed = placed.get(k).copied().unwrap_or(0);
-                // Read back rather than assumed: `found` merges by fingerprint, so the root for
-                // this genome is whichever species already holds its fingerprint.
-                let root = crate::genome::Genome::new(bytes.to_vec())
-                    .ok()
-                    .and_then(|g| self.archive.root_for_fingerprint(g.fingerprint()))
-                    .unwrap_or(u32::MAX);
-                crate::census::Cohort::new(*label, root, landed)
-            })
-            .collect()
+        let total: u32 = members.iter().map(|(_, _, n)| *n).sum();
+        let mut taken = Vec::new();
+        let mut first = 0;
+        let mut cohorts: Vec<crate::census::Cohort> = Vec::with_capacity(members.len());
+        for (label, bytes, count) in members {
+            let before: std::collections::BTreeSet<CellId> =
+                self.cells.iter().map(|i| self.cells.id_at(i)).collect();
+            let landed = self.place_run(bytes, *count, place, first, total, &mut taken);
+            first += *count;
+            // Read back rather than assumed: `found` merges by fingerprint, so the root for this
+            // genome is whichever species already holds its fingerprint.
+            let genome = crate::genome::Genome::new(bytes.to_vec()).ok();
+            let mut root = genome
+                .as_ref()
+                .and_then(|g| self.archive.root_for_fingerprint(g.fingerprint()))
+                .unwrap_or(u32::MAX);
+            // Two cohorts of one call that resolved to one root — the same genome entered under
+            // two labels, or two genomes whose SimHash sketches collide (`osmotroph.mm` and
+            // `sponge.mm` do) — would be one lineage to the census, and every share measured on
+            // them would be a share of the pair. A cohort is a label someone chose to tell apart,
+            // so the later one is founded as a species of its own, the way the arena founds its
+            // two teams.
+            if root != u32::MAX && cohorts.iter().any(|c| c.root == root && c.label != *label) {
+                let fresh: Vec<usize> = self
+                    .cells
+                    .iter()
+                    .filter(|i| !before.contains(&self.cells.id_at(*i)))
+                    .collect();
+                if let Some(&i) = fresh.first() {
+                    let g = Arc::clone(&self.cells.genome[i]);
+                    let traits = crate::names::Traits::of(self.cells.slots(i), g.len());
+                    let distinct = self.archive.found_distinct(&g, traits, self.tick);
+                    for &j in &fresh {
+                        self.cells.species[j] = distinct;
+                    }
+                    root = distinct;
+                }
+            }
+            cohorts.push(crate::census::Cohort::new(*label, root, landed));
+        }
+        cohorts
     }
 
     /// Take a census of the slide, by descent.
@@ -1999,25 +2049,33 @@ impl World {
             // `max` rather than an exact fit, so that every genome which already fitted gets the
             // nucleus it has always been given and no result taken on one moves. Saturating into
             // a `u8` bounds it at 2,040 bytes, past which `bud` refuses and the inspector says so.
-            self.cells.slots_mut(i)[1] = crate::organelle::Organelle::finished(
-                crate::organelle::OrganelleType::Nucleus,
-                nucleus,
-            );
-            self.cells.slots_mut(i)[2] = crate::organelle::Organelle::finished(
-                crate::organelle::OrganelleType::Mitochondrion,
-                50,
-            );
-            self.cells.slots_mut(i)[3] = crate::organelle::Organelle::finished(
-                crate::organelle::OrganelleType::Chloroplast,
-                60,
-            );
+            self.fit_founder(i, nucleus);
             self.cells.interior_mut(i)[structural] = crate::fixed::q10(200);
-            self.cells.interior_mut(i)[11] = crate::fixed::q10(40);
-            self.cells.interior_mut(i)[14] = crate::fixed::q10(40);
             placed += 1;
         }
         self.adopt_current_contents_as_baseline();
         placed
+    }
+
+    /// The finished body a founder is handed: a nucleus of `nucleus`, a working mitochondrion,
+    /// the chloroplast [`BiologyConfig::founder_chloroplast`] says (none at zero), and enough
+    /// waste and oxidant to run them before the cell has to forage.
+    ///
+    /// One body for every way a cell is seeded — [`World::place_founders`] and the arena both — so
+    /// the rule about what a founder is given is written once and read from the economy.
+    pub fn fit_founder(&mut self, i: usize, nucleus: u8) {
+        use crate::organelle::{Organelle, OrganelleType};
+        let chloroplast = self.biology.founder_chloroplast;
+        let cells = &mut self.cells;
+        cells.slots_mut(i)[1] = Organelle::finished(OrganelleType::Nucleus, nucleus);
+        cells.slots_mut(i)[2] = Organelle::finished(OrganelleType::Mitochondrion, 50);
+        cells.slots_mut(i)[3] = if chloroplast > 0 {
+            Organelle::finished(OrganelleType::Chloroplast, chloroplast)
+        } else {
+            Organelle::empty()
+        };
+        cells.interior_mut(i)[11] = crate::fixed::q10(40);
+        cells.interior_mut(i)[14] = crate::fixed::q10(40);
     }
 
     /// Where the `k`th founder of `count` goes, in `POS`, or `None` if there is nowhere for it.
@@ -3135,7 +3193,7 @@ mod tests {
                 chemical: 0,
                 per_square: q10(100),
             }],
-            ..Scenario::default()
+            ..Scenario::reference()
         };
         let w = World::new(s).unwrap();
         assert_eq!(w.substrate().chem_at(0, 4, 4), 0);
@@ -3151,7 +3209,7 @@ mod tests {
         let mut w = World::new(Scenario {
             width: 64,
             height: 64,
-            ..Scenario::default()
+            ..Scenario::reference()
         })
         .unwrap();
         // Painted by hand first, so the wash has spikes to clear as well as a level to set.
@@ -3199,7 +3257,7 @@ mod tests {
                 width: 4,
                 height: 2,
             }],
-            ..Scenario::default()
+            ..Scenario::reference()
         })
         .unwrap();
         w.set_uniform_seeding(4, q10(40));
@@ -3228,7 +3286,7 @@ mod tests {
                 chemical: 4,
                 per_square: q10(400),
             }],
-            ..Scenario::default()
+            ..Scenario::reference()
         })
         .unwrap();
         let before: i64 = w.total_matter()[4];
@@ -3282,7 +3340,7 @@ mod tests {
                 y: 16,
                 amount: q10(1_000_000),
             }],
-            ..Scenario::default()
+            ..Scenario::reference()
         };
         let mut w = World::new(s).unwrap();
         // Tick 0 runs the fluid: the interval counts from the start of the run, so the first
@@ -3323,7 +3381,7 @@ mod tests {
                 day: 1024,
                 night: 0,
             },
-            ..Scenario::default()
+            ..Scenario::reference()
         })
         .unwrap();
         let dark = day.substrate().light_at(0, 0);
@@ -3334,7 +3392,7 @@ mod tests {
             width: 8,
             height: 8,
             light: LightRegime::Uniform { intensity: 500 },
-            ..Scenario::default()
+            ..Scenario::reference()
         })
         .unwrap();
         still.run(100);
@@ -3361,7 +3419,7 @@ mod tests {
                 neap: crate::fixed::Q10_ONE,
             },
             fluid_interval: 1,
-            ..Scenario::default()
+            ..Scenario::reference()
         })
         .unwrap();
         // Slack at tick zero, flooding a quarter period in, ebbing the other way at three
@@ -3380,7 +3438,7 @@ mod tests {
             height: 8,
             current: crate::light::CurrentField::Uniform { vx: 100, vy: 0 },
             fluid_interval: 1,
-            ..Scenario::default()
+            ..Scenario::reference()
         })
         .unwrap();
         river.run(100);
@@ -3403,7 +3461,7 @@ mod tests {
                 amount: q10(10_000),
             }],
             impulse_retain: crate::fixed::Q10_ONE / 2,
-            ..Scenario::default()
+            ..Scenario::reference()
         };
         let mut w = World::new(s).unwrap();
         let before = w.substrate().total_chem();
@@ -3432,7 +3490,7 @@ mod tests {
             width: 8,
             height: 8,
             barriers: vec![Barrier::Square { x: 3, y: 3 }],
-            ..Scenario::default()
+            ..Scenario::reference()
         })
         .unwrap();
         w.inject_impulse(3, 3, 500, 500);
@@ -3452,7 +3510,7 @@ mod tests {
                 gap_start: 6,
                 gap_len: 2,
             }],
-            ..Scenario::default()
+            ..Scenario::reference()
         })
         .unwrap();
         for y in 0..16 {

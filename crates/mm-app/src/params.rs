@@ -141,6 +141,15 @@ pub const FIELDS: &[Field] = &[
                tick. Zero switches the ceiling off",
     },
     Field {
+        path: "founder_chloroplast",
+        label: "founder's chloroplast",
+        group: Group::Division,
+        unit: Unit::Count,
+        note: "the chloroplast a seeded cell is handed, as its size; zero hands none. Handing \
+               every founder one made every lineage a plant whatever its genome said — a \
+               predator you wrote was an autotroph carrying luggage",
+    },
+    Field {
         path: "split_pressure",
         label: "split pressure",
         group: Group::Division,
@@ -252,7 +261,27 @@ pub const FIELDS: &[Field] = &[
         label: "throughput per param",
         group: Group::Metabolism,
         unit: Unit::Q10,
-        note: "matter one unit of an organelle's size can convert per tick",
+        note: "matter one unit of an organelle's size can convert per tick — every converting \
+               organelle but the chloroplast",
+    },
+    Field {
+        path: "metabolism.rates.light_per_area",
+        label: "light per area",
+        group: Group::Metabolism,
+        unit: Unit::Q10,
+        note: "how much a cell can fix per unit of its own footprint in full light. A plant is \
+               limited by the light that falls on it: a small cell with a big chloroplast catches \
+               no more than its face admits. Zero leaves the chloroplast's size the only limit",
+    },
+    Field {
+        path: "metabolism.rates.photosynthesis_per_param",
+        label: "photosynthesis per param",
+        group: Group::Metabolism,
+        unit: Unit::Q10,
+        note: "substrate one unit of chloroplast can fix per tick in full light. Above the \
+               mitochondrion's rate a lit cell is always full, light never limits it, and food \
+               is worthless to it; below, a plant is limited by its light and its mitochondrion \
+               has room that only eating can fill",
     },
     Field {
         path: "metabolism.rates.latent_per_substrate",
@@ -311,6 +340,80 @@ pub const FIELDS: &[Field] = &[
         note: "how much of a toxin a cell tolerates before it takes damage",
     },
     Field {
+        path: "ecology.far_sight.stride",
+        label: "far sight stride",
+        group: Group::Ecology,
+        unit: Unit::Count,
+        note: "squares to a block in the coarse glow lattice a photosensor reads at long range \
+               (ISA 16). The resolution of the far sense: a genome asking about N blocks sees \
+               `stride * N` squares for a cost that does not depend on the stride at all",
+    },
+    Field {
+        path: "ecology.far_sight.blocks",
+        label: "far sight blocks",
+        group: Group::Ecology,
+        unit: Unit::Count,
+        note: "how many blocks out a photosensor gathers on readings 9..14. The near sense is a \
+               scan whose cost grows with the square of its range, which is why it stops at six \
+               squares; this is a lattice, so its cost depends on the blocks asked about and not \
+               on how crowded the slide is. Zero switches the far sense off and leaves a \
+               photosensor with exactly the readings it had before ISA 16",
+    },
+    Field {
+        path: "ecology.spike_draw",
+        label: "spike draw",
+        group: Group::Ecology,
+        unit: Unit::Q10,
+        note: "fraction of a spike's damage that the attacker draws out of its victim's \
+               cytoplasm. The half of wounding that was never built — `bleed_rate` puts a \
+               victim's matter in the *water*, so no wound has ever fed the cell that made it. \
+               Off by default: measured, it rescues none of the three spikers, because they are \
+               25 to 45 per cent behind the ancestor on net income before they land a blow",
+    },
+    Field {
+        path: "metabolism.rates.catabolism_rate",
+        label: "catabolism rate",
+        group: Group::Metabolism,
+        unit: Unit::Q10,
+        note: "structural matter a wedged cell moves back out of its body into its cytoplasm — \
+               the inverse of growth, on the same pressure gate, and floored at the mass its \
+               membrane is built for. Growth was one-way: dissolving leaks mass to the water \
+               and organelle teardown returns only what an organelle was built from, so \
+               division was the only way a cell ever got smaller and division is refused to a \
+               cell that is wedged. Off by default — unfloored it melts a slide, and floored it \
+               does little for the predator it was built for. See docs/ZOO.md §10.8",
+    },
+    Field {
+        path: "metabolism.rates.mass_upkeep",
+        label: "mass upkeep",
+        group: Group::Metabolism,
+        unit: Unit::Q10,
+        note: "energy a tick to hold one whole unit of body mass. Upkeep otherwise depends only \
+               on the loadout, so mass is free to carry and size costs nothing. Off by default: \
+               a uniform cost lands hardest on the costliest loadout, which is always the \
+               heterotroph — measured, this took predation from 73 meals to zero",
+    },
+    Field {
+        path: "metabolism.rates.light_per_perimeter",
+        label: "light per perimeter",
+        group: Group::Metabolism,
+        unit: Unit::Q10,
+        note: "bounds photosynthesis by the cell's own boundary rather than by its \
+               chloroplast's param alone. Off by default and it binds at the wrong end: the \
+               perimeter goes as the square root of mass, so it charges small cells and leaves \
+               large ones untouched, and income was already capped by the mitochondrion anyway",
+    },
+    Field {
+        path: "metabolism.rates.reserve_per_mass",
+        label: "reserve per mass",
+        group: Group::Metabolism,
+        unit: Unit::Q10,
+        note: "extra energy a cell may bank per whole unit of its own mass before it starts \
+               leaking. The one store that binds for a predator and nobody else — measured, a \
+               predator sits at 101% of a flat reserve while its prey sit at 5%. Off by \
+               default: it lets a cell afford to grow itself into a wedge it cannot leave",
+    },
+    Field {
         path: "metabolism.rates.growth_pressure",
         label: "growth pressure",
         group: Group::Metabolism,
@@ -344,6 +447,26 @@ pub const FIELDS: &[Field] = &[
         group: Group::Metabolism,
         unit: Unit::Q10,
         note: "energy each unit of repair costs. A cell that cannot pay cannot mend",
+    },
+    Field {
+        path: "metabolism.rates.lifespan",
+        label: "lifespan",
+        group: Group::Metabolism,
+        unit: Unit::Count,
+        note: "the age, in ticks, at which a cell dies however well it is doing; zero for none. \
+               Unlike senescence it does not ask what the cell can afford, so it ends the rich \
+               and the rigid as surely as the poor. A lineage lives on through daughters, who \
+               start young",
+    },
+    Field {
+        path: "metabolism.rates.senescence",
+        label: "senescence",
+        group: Group::Metabolism,
+        unit: Unit::Q10,
+        note: "how fast wear grows with age. Mending costs energy and is capped, so a cell that \
+               earns well lives long and one that does not falls behind sooner — but every cell \
+               falls behind in the end. At zero a cell that can pay its repair bill lives for \
+               ever, and a full slide is a photograph: no deaths, no carrion, no vacancies",
     },
     Field {
         path: "metabolism.rates.background_damage",
@@ -575,6 +698,32 @@ pub const FIELDS: &[Field] = &[
                The one number that decides whether being large is a strategy: everywhere else in \
                this engine size is a bill, and this is where it becomes a weapon. A victim's \
                shell counts towards its bulk, so lowering this makes armour matter more, not less",
+    },
+    Field {
+        path: "ecology.engulf_crowd_relief",
+        label: "pinned prey",
+        group: Group::Ecology,
+        unit: Unit::Q10,
+        note: "how much easier a victim is to swallow for each neighbour pressing on it. A cell \
+               wedged in a crowd cannot get away, so a mouth only somewhat bigger than it can \
+               close over it. At zero a packed slide — everyone the same size — can never be eaten",
+    },
+    Field {
+        path: "ecology.engulf_ratio_floor",
+        label: "smallest mouthful",
+        group: Group::Ecology,
+        unit: Unit::Q10,
+        note: "the least the mouthful can fall to however pinned the victim is. Never one or below: \
+               nothing swallows something its own size",
+    },
+    Field {
+        path: "ecology.kill_feeds_killer",
+        label: "a kill is a meal",
+        group: Group::Ecology,
+        unit: Unit::Flag,
+        note: "whether the cell whose spike lands the killing blow gets what its victim had. Off, \
+               a spike kill feeds the water and anything near it, plants included, and a weapon is \
+               worth only the room it clears",
     },
     Field {
         path: "ecology.engulf_energy",

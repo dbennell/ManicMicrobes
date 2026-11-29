@@ -29,7 +29,7 @@ fn walled_slide() -> Slide {
             width: 1,
             height: 16,
         }],
-        ..Scenario::default()
+        ..Scenario::reference()
     };
     Slide::new(scenario).expect("slide")
 }
@@ -58,7 +58,7 @@ fn a_slide_with_no_barriers_carries_no_mask() {
     let mut scenario = Scenario {
         width: 16,
         height: 16,
-        ..Scenario::default()
+        ..Scenario::reference()
     };
     scenario.barriers.clear();
     let mut slide = Slide::new(scenario).expect("slide");
@@ -145,7 +145,7 @@ fn drawing_a_barrier_changes_what_the_next_frame_shows() {
         width: 16,
         height: 16,
         light: LightRegime::Uniform { intensity: 0 },
-        ..Scenario::default()
+        ..Scenario::reference()
     };
     scenario.barriers.clear();
     let mut slide = Slide::new(scenario).expect("slide");
@@ -177,7 +177,7 @@ fn a_brush_stroke_lays_a_wall_of_the_width_it_says() {
         width: 32,
         height: 32,
         light: LightRegime::Uniform { intensity: 0 },
-        ..Scenario::default()
+        ..Scenario::reference()
     };
     scenario.barriers.clear();
     let mut slide = Slide::new(scenario).expect("slide");
@@ -217,7 +217,7 @@ fn the_eraser_can_take_back_what_the_pen_drew() {
     let mut scenario = Scenario {
         width: 32,
         height: 32,
-        ..Scenario::default()
+        ..Scenario::reference()
     };
     scenario.barriers.clear();
     let mut slide = Slide::new(scenario).expect("slide");
@@ -253,7 +253,7 @@ fn a_stroke_of_rock_reaches_the_texels_as_rock() {
         width: 32,
         height: 32,
         light: LightRegime::Uniform { intensity: 0 },
-        ..Scenario::default()
+        ..Scenario::reference()
     };
     scenario.barriers.clear();
     let mut slide = Slide::new(scenario).expect("slide");
@@ -319,7 +319,7 @@ fn the_acidity_overlay_reads_the_water_and_not_a_plane() {
                 per_square: mm_core::fixed::q10(400),
             },
         ],
-        ..Scenario::default()
+        ..Scenario::reference()
     };
     let mut slide = Slide::new(scenario).expect("slide");
     // The fresh slide opens with carbon dioxide on; what matters here is that acidity is not

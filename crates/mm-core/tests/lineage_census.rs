@@ -37,7 +37,8 @@ fn scenario(name: &str) -> Scenario {
         .join(name);
     let text = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
-    ron::from_str(&text).unwrap_or_else(|e| panic!("{name} does not parse: {e}"))
+    mm_core::Scenario::from_ron_under(&text, Some(mm_core::economy::REFERENCE))
+        .unwrap_or_else(|e| panic!("{name} does not parse: {e}"))
 }
 
 /// A small, well-lit slide with a mixed community on it, seeded through the one path.
@@ -51,7 +52,7 @@ fn community(seed: u64, mutation: MutationRates) -> (World, Vec<Cohort>) {
     .expect("world");
     world.set_biology(BiologyConfig {
         mutation,
-        ..BiologyConfig::default()
+        ..BiologyConfig::reference()
     });
     let ancestor = assemble("ancestor.mm");
     let scavenger = assemble("scavenger.mm");
@@ -96,10 +97,16 @@ fn every_founder_lands_in_a_cohort_of_its_own() {
 }
 
 #[test]
-fn the_same_genome_twice_is_one_root_and_says_so() {
-    // `Phylogeny::found` merges by fingerprint deliberately — twelve founders of one ancestor are
-    // one species. Two *cohorts* of one genome therefore cannot be told apart, and the census must
-    // resolve them consistently rather than by iteration order: the first entry takes the cells.
+fn two_labels_are_two_lineages_even_for_one_genome() {
+    // **This test used to assert the opposite, and flipping it is the fix.** `Phylogeny::found`
+    // merges by fingerprint, deliberately — twelve founders of one ancestor are one species — and
+    // `place_community` used to inherit that, so two *cohorts* of one genome were one lineage to
+    // the census and the second one held nothing. That is also what happens to two different
+    // genomes whose SimHash sketches collide: `osmotroph.mm` and `sponge.mm` were one lineage in
+    // `tests/goals.rs`, and a light-free cohort folded into a plant one can never read as living
+    // without light. A cohort is a label somebody chose in order to tell things apart, so a
+    // later label that lands on an earlier label's root is founded as a species of its own. One
+    // label seeded twice is still one lineage.
     let mut world = World::new(Scenario {
         seed: 7,
         width: 48,
@@ -109,34 +116,23 @@ fn the_same_genome_twice_is_one_root_and_says_so() {
     .expect("world");
     let ancestor = assemble("ancestor.mm");
     let cohorts = world.place_community(
-        &[("left", &ancestor, 4), ("right", &ancestor, 4)],
+        &[("left", &ancestor, 4), ("right", &ancestor, 4), ("left", &ancestor, 2)],
         Placement::Spread,
     );
-    assert_eq!(
-        cohorts[0].root, cohorts[1].root,
-        "one genome is one root; this is `found` merging, not a bug"
-    );
+    assert_ne!(cohorts[0].root, cohorts[1].root, "two labels were folded into one lineage");
+    assert_eq!(cohorts[0].root, cohorts[2].root, "one label seeded twice should stay one lineage");
     world.run(200);
     let census = world.census(&cohorts);
-    assert_eq!(
-        census.unattributed, 0,
-        "a shared root must still attribute every cell"
-    );
-    assert_eq!(
-        census.cohorts[1].cells, 0,
-        "the second cohort of a shared root holds nothing; the first takes them all"
-    );
-    assert_eq!(
-        census.cohorts[0].cells, census.total,
-        "and the first holds the whole slide"
-    );
+    assert_eq!(census.unattributed, 0, "every cell must still be attributed");
+    let right = census.cohort("right").map_or(0, |c| c.cells);
+    assert!(right > 0, "the second label holds nothing: it was merged into the first");
 }
 
 #[test]
 fn every_living_cell_is_attributed_for_the_whole_run() {
     // The load-bearing property. Mutation on, so genomes drift, species fork, and the archive
     // grows underneath the attribution.
-    let (mut world, cohorts) = community(3, MutationRates::default());
+    let (mut world, cohorts) = community(3, MutationRates::reference());
     let mut log = CensusLog::new();
     let step = if cfg!(debug_assertions) { 200 } else { 1_000 };
     for _ in 0..10 {
@@ -170,7 +166,7 @@ fn the_per_cohort_guilds_sum_to_the_global_guild_census() {
     // The per-lineage mix is the same reading as `TrophicMix::of`, partitioned. If the two
     // disagree, one of them is classifying cells differently and the food-web numbers would
     // depend on which was consulted.
-    let (mut world, cohorts) = community(5, MutationRates::default());
+    let (mut world, cohorts) = community(5, MutationRates::reference());
     world.run(if cfg!(debug_assertions) { 400 } else { 2_000 });
     let census = world.census(&cohorts);
     let global = TrophicMix::of(world.cells());
@@ -195,7 +191,7 @@ fn a_cell_never_moves_between_cohorts() {
     // census depends on: since a cohort is a root and a species' parent never changes, the cohort
     // a cell belongs to is fixed for its whole life. Checked directly, because the census would
     // still return plausible numbers if it were not.
-    let (mut world, cohorts) = community(11, MutationRates::default());
+    let (mut world, cohorts) = community(11, MutationRates::reference());
     let by_root: BTreeMap<u32, &str> = cohorts.iter().map(|c| (c.root, c.label.as_str())).collect();
     let mut assigned: BTreeMap<u64, &str> = BTreeMap::new();
     let step = if cfg!(debug_assertions) { 100 } else { 500 };
