@@ -31,7 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The ecology: nine worlds by ten seeds by 60,000 ticks.
+          # The ecology: every curated world by ten seeds by 60,000 ticks.
           - name: ecology goals
             target: goals
             filter: acceptance_
